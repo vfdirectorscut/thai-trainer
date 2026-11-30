@@ -743,6 +743,7 @@ let instEvt=null;
 const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
 const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const SHARE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
+const MENU_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';
 function instLater(){try{return +localStorage.getItem("thai-inst")||0}catch(e){return 0}}
 function maybeInstall(force){
   if(!IS_WEB||isStandalone()||$("inst"))return;
@@ -756,7 +757,7 @@ function maybeInstall(force){
     <div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="instT">Hol mich auf deinen Home-Bildschirm!</b><p class="mu">Dann startet der Thai-Trainer wie eine richtige App: im Vollbild, mit Elefanten-Symbol, und deine Daten bleiben sicher gespeichert.</p></div></div>
     ${mode==="btn"?`<button class="big" data-act="instgo">App installieren</button>`:
       mode==="ios"?`<ol class="steps">
-        <li><span class="sn">1</span><span>Tippe in der Safari-Leiste auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span>. Siehst du es nicht, tippe zuerst auf <b>•••</b>.</span></li>
+        <li><span class="sn">1</span><span>Tippe unten in der Adressleiste links auf das Menü <span class="kbd">${MENU_SVG}</span> und dann auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span>. Bei älteren iPhones ist Teilen direkt in der Leiste.</span></li>
         <li><span class="sn">2</span><span>Wähle <b>Zum Home-Bildschirm</b>. Eventuell musst du dafür etwas nach unten scrollen.</span></li>
         <li><span class="sn">3</span><span>Tippe auf <b>Hinzufügen</b>. Fertig, ab jetzt startest du mich vom Home-Bildschirm.</span></li></ol>
         <p class="mu" style="margin:0 0 6px">Klappt nur in Safari. Bist du gerade in einer anderen App, öffne die Seite zuerst in Safari.</p>`:
