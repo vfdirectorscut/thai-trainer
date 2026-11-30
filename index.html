@@ -771,6 +771,19 @@ async function doInstall(){
   try{e.prompt();await e.userChoice}catch(err){}
   hideInstall(true);
 }
+/* iOS legt Home-Bildschirm-Apps beim Kaltstart manchmal versetzt an (Statusleiste doppelt eingerechnet).
+   Kurz die Kopfzeile neu berechnen und einmal anstupsen, dann sitzt alles. */
+function fixLaunchLayout(){
+  const h=document.querySelector("header");if(!h)return;
+  h.style.paddingTop="0px";void h.offsetHeight;h.style.paddingTop="";
+  if(window.scrollY<=1){window.scrollTo(0,1);requestAnimationFrame(()=>window.scrollTo(0,0))}
+}
+if(IS_WEB&&isStandalone()){
+  [60,350,900].forEach(t=>setTimeout(fixLaunchLayout,t));
+  window.addEventListener("pageshow",()=>setTimeout(fixLaunchLayout,60));
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(fixLaunchLayout,60)});
+  window.addEventListener("orientationchange",()=>setTimeout(fixLaunchLayout,300));
+}
 if(IS_WEB){
   window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEvt=e;setTimeout(()=>maybeInstall(false),1500)});
   window.addEventListener("appinstalled",()=>{instEvt=null;hideInstall(true)});
