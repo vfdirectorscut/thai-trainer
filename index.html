@@ -208,6 +208,21 @@ input[type=search]{-webkit-appearance:none;appearance:none}
 .eq{font-weight:800;color:var(--mu);font-size:14px;text-transform:uppercase;letter-spacing:.8px}
 .opt .o-lp.l{font-size:21px}
 .mcard{min-height:0}
+.inst{position:fixed;inset:0;z-index:60;background:rgba(10,14,40,.45);display:flex;align-items:flex-end;justify-content:center;animation:instFade .25s ease}
+.instsheet{position:relative;width:100%;max-width:560px;background:var(--card);color:var(--tx);border-radius:26px 26px 0 0;padding:22px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px rgba(0,0,0,.25);animation:sheetUp .45s cubic-bezier(.2,1.25,.4,1)}
+.instx{position:absolute;right:12px;top:12px}
+.insthead{display:flex;gap:12px;align-items:center;padding-right:44px;margin-bottom:6px}
+.instele{width:86px;flex:none;animation:hop 1s .5s ease}
+.insthead b{font-family:var(--font-d);font-size:21px;line-height:1.2}
+.insthead p{margin:6px 0 0}
+.steps{list-style:none;padding:0;margin:12px 0 8px}
+.steps li{display:flex;gap:12px;align-items:flex-start;padding:7px 0}
+.sn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--bl);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.kbd{display:inline-flex;vertical-align:-4px;padding:2px 5px;border-radius:7px;background:var(--soft);color:var(--bl)}
+.kbd svg{width:17px;height:17px}
+.instsheet .big{margin-top:10px}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes instFade{from{opacity:0}to{opacity:1}}
 .filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:10px}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .impbox{margin-top:12px;padding:12px;border-radius:14px;background:var(--soft)}
@@ -722,6 +737,45 @@ document.addEventListener("change",e=>{
   };
   rd.readAsText(f);e.target.value="";
 });
+
+/* ---------- Auf den Home-Bildschirm (nur Web-Version) ---------- */
+let instEvt=null;
+const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
+const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const SHARE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>';
+function instLater(){try{return +localStorage.getItem("thai-inst")||0}catch(e){return 0}}
+function maybeInstall(force){
+  if(!IS_WEB||isStandalone()||$("inst"))return;
+  if(!force){
+    if(Date.now()-instLater()<5*864e5||curView!=="home")return;
+    if(!instEvt&&!isIOS())return;
+  }
+  const mode=instEvt?"btn":isIOS()?"ios":"other";
+  const d=document.createElement("div");d.id="inst";d.className="inst";
+  d.innerHTML=`<div class="instsheet" role="dialog" aria-modal="true" aria-labelledby="instT"><button class="icon instx" data-act="instno" aria-label="Schließen">✕</button>
+    <div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="instT">Hol mich auf deinen Home-Bildschirm!</b><p class="mu">Dann startet der Thai-Trainer wie eine richtige App: im Vollbild, mit Elefanten-Symbol, und deine Daten bleiben sicher gespeichert.</p></div></div>
+    ${mode==="btn"?`<button class="big" data-act="instgo">App installieren</button>`:
+      mode==="ios"?`<ol class="steps">
+        <li><span class="sn">1</span><span>Tippe in der Safari-Leiste auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span>. Siehst du es nicht, tippe zuerst auf <b>•••</b>.</span></li>
+        <li><span class="sn">2</span><span>Wähle <b>Zum Home-Bildschirm</b>. Eventuell musst du dafür etwas nach unten scrollen.</span></li>
+        <li><span class="sn">3</span><span>Tippe auf <b>Hinzufügen</b>. Fertig, ab jetzt startest du mich vom Home-Bildschirm.</span></li></ol>
+        <p class="mu" style="margin:0 0 6px">Klappt nur in Safari. Bist du gerade in einer anderen App, öffne die Seite zuerst in Safari.</p>`:
+      `<p>Öffne das Menü deines Browsers und wähle <b>App installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>.</p>`}
+    <button class="big ghost" data-act="instno">${mode==="btn"?"Später":"Verstanden"}</button></div>`;
+  document.body.appendChild(d);
+}
+function hideInstall(remember){const d=$("inst");if(d)d.remove();if(remember)try{localStorage.setItem("thai-inst",String(Date.now()))}catch(e){}}
+async function doInstall(){
+  const e=instEvt;if(!e){hideInstall(true);return}
+  instEvt=null;
+  try{e.prompt();await e.userChoice}catch(err){}
+  hideInstall(true);
+}
+if(IS_WEB){
+  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEvt=e;setTimeout(()=>maybeInstall(false),1500)});
+  window.addEventListener("appinstalled",()=>{instEvt=null;hideInstall(true)});
+  setTimeout(()=>maybeInstall(false),2500);
+}
 
 /* ---------- Maskottchen ---------- */
 function ele(mood="idle"){
@@ -1304,6 +1358,7 @@ function renderSet(){
        <p class="mu" style="margin:0 0 8px">Nicht jede Stimme reagiert auf das Tempo. Ändert sich nichts, probiere die andere Stimme.</p>
        <div class="row2" style="align-items:center"><button class="small" data-act="vtest">Probehören</button><span id="vstat" class="mu"></span></div>
        <p class="mu" style="margin:8px 0 0">Gelistet sind nur Stimmen, die dein Gerät Web-Apps freigibt. Hochwertige Siri-Stimmen fehlen hier oft. ${esc(voiceDiag())}</p>`:'<p class="mu">In dieser Ansicht steht keine Sprachausgabe zur Verfügung, deshalb gibt es kein Vorlesen.</p>'}</div>
+     ${IS_WEB&&!isStandalone()?`<div class="card"><h2 class="h">Als App nutzen</h2><p class="mu" style="margin-top:0">Auf dem Home-Bildschirm startet der Thai-Trainer im Vollbild, und deine Daten bleiben dauerhaft gespeichert.</p><button class="big blue" data-act="instshow">Zum Home-Bildschirm hinzufügen</button></div>`:""}
      <div class="card"><h2 class="h">So lernst du hier</h2>
        <p><b>Abrufen statt Nachlesen.</b> Jedes Wort wird zuerst aus dem Kopf abgefragt und erst danach gezeigt. Jedes neue Wort musst du in einer Runde zweimal richtig abrufen.</p>
        <p><b>Wachsende Abstände.</b> Richtig gewusste Wörter kommen nach 12 Stunden, dann nach 2, 5, 12, 30 und 75 Tagen wieder.</p>
@@ -1342,6 +1397,9 @@ function act(a,b){
     case"noaudio":if(S&&S.cur){S.noAudio=true;try{speechSynthesis.cancel()}catch(e){}S.ex=makeEx(S.cur);S.state="ask";drawPlay()}break;
     case"chest":openChest();break;
     case"pet":pet(b);break;
+    case"instno":hideInstall(true);break;
+    case"instgo":doInstall();break;
+    case"instshow":maybeInstall(true);break;
     case"expmode":expProg=b.dataset.m==="1";dataMsg="";renderData();break;
     case"export":exportData();break;
     case"impok":applyImport();break;
