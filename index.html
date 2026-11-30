@@ -44,7 +44,6 @@
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 var(--font-b)}
-html,body{overscroll-behavior-y:none}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
 .gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -250,7 +249,7 @@ input[type=search]{-webkit-appearance:none;appearance:none}
 @keyframes fall{to{transform:translateY(105vh) rotate(420deg);opacity:.9}}
 /* ---- Glow-up ---- */
 body{background:radial-gradient(700px 360px at 0% -80px,color-mix(in srgb,var(--pr) 16%,transparent),transparent 70%),radial-gradient(800px 420px at 100% -40px,color-mix(in srgb,var(--bl) 16%,transparent),transparent 70%),var(--bg);background-repeat:no-repeat;min-height:100vh}
-header{background:color-mix(in srgb,var(--bg) 96%,transparent);box-shadow:0 1px 0 color-mix(in srgb,var(--bd) 60%,transparent);-webkit-backdrop-filter:saturate(1.5) blur(14px);backdrop-filter:saturate(1.5) blur(14px)}
+header{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(1.5) blur(14px);backdrop-filter:saturate(1.5) blur(14px)}
 .card{box-shadow:0 1px 0 var(--bd),0 14px 30px -22px rgba(39,52,139,.45)}
 .big:not(:disabled):not(.ghost){background-image:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,0) 55%)}
 .meter i{background:linear-gradient(90deg,#ffd24d,var(--pr))}
