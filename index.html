@@ -59,6 +59,7 @@ header{position:sticky;top:0;padding-top:env(safe-area-inset-top,0px);z-index:20
 #menu{position:absolute;right:0;top:100%;margin-top:2px;background:var(--card);border:2px solid var(--bd);border-radius:18px;padding:6px;display:flex;flex-direction:column;min-width:230px;box-shadow:0 10px 30px rgba(20,25,80,.22);z-index:25}
 #menu button{background:none;border:0;border-radius:12px;padding:12px 14px;text-align:left;font-weight:700}
 #menu button:hover,#menu button.on{background:var(--soft)}
+.ver{padding:8px 14px 4px;font-size:12px;color:var(--mu);border-top:1px solid var(--bd);margin-top:4px}
 
 main{padding-block:6px 40px;min-height:70vh}
 section{display:flex;flex-direction:column;gap:14px}
@@ -363,6 +364,7 @@ button.mascot{background:none;border:0;padding:0;display:block;color:inherit}
       <button data-act="go" data-v="lex">Lexikon</button>
       <button data-act="go" data-v="manage">Vokabeln verwalten</button>
       <button data-act="go" data-v="set">Einstellungen</button>
+      <div class="ver" id="verTag"></div>
     </nav>
   </div>
 </header>
@@ -403,6 +405,7 @@ button.mascot{background:none;border:0;padding:0;display:block;color:inherit}
 </main>
 
 <script>
+const APP_VERSION="1.0.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web"; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -646,6 +649,7 @@ function renderLex(){
   $("lexQ").value=lexQ;lexResults();
 }
 
+const verText=()=>`Version ${APP_VERSION} · ${IS_WEB?"Web":IS_SCAN?"Scanner":"Claude"}`;
 /* ---------- Exportieren und importieren ---------- */
 let expProg=false,impPend=null,dataMsg="";
 const FILE_FMT="thai-trainer";
@@ -1379,7 +1383,8 @@ function renderSet(){
        <p><b>Challenge.</b> Nach dem Tagesziel oder einer abgeschlossenen Lektion testet ein Spiel alle bisher gelernten Wörter gemischt, mit einem Prozentwert am Ende. Falsch beantwortete Wörter kommen früher zurück.</p>
        <p><b>Neu und Wiederholung gemischt.</b> Jede Runde enthält neue Wörter in Buchreihenfolge, verteilt zwischen die Wiederholungen. Solange du noch wenige Wörter kannst, sind es mehr neue (bis zu 4 pro Runde, später 2 bis 3). Das Tageslimit für neue Wörter verhindert, dass sich Wiederholungen stapeln.</p>
        <p style="margin:0"><b>Abwechslung.</b> Bedeutung wählen, Thai wählen, nur hören, Thai-Schrift lesen (abschaltbar), „Stimmt das?“ und freies Erinnern wechseln sich je nach Stufe ab. In jeder Runde wartet ein Paare-Bonusspiel, am Ende eine Belohnungstruhe.</p></div>
-     <div class="card"><button class="big ghost" data-act="reset">${resetArm?"Wirklich alles zurücksetzen?":"Lernfortschritt zurücksetzen"}</button><p class="mu" style="margin:8px 0 0">Deine Vokabeln bleiben erhalten, nur Stufen, Punkte und Serie werden gelöscht.</p></div>`;
+     <div class="card"><button class="big ghost" data-act="reset">${resetArm?"Wirklich alles zurücksetzen?":"Lernfortschritt zurücksetzen"}</button><p class="mu" style="margin:8px 0 0">Deine Vokabeln bleiben erhalten, nur Stufen, Punkte und Serie werden gelöscht.</p></div>
+     <p class="mu center" style="font-size:13px;margin:4px 0 0">${verText()}</p>`;
 }
 
 /* ---------- Aktionen ---------- */
@@ -1459,6 +1464,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&curView==="home")renderHome()});
 
 $("brandIco").innerHTML=ele("idle");
+$("verTag").textContent=verText();
 if(IS_WEB)$("scanCard").remove();
 if(IS_SCAN){
   document.querySelectorAll('#menu [data-v="home"],#menu [data-v="set"]').forEach(e=>e.remove());
