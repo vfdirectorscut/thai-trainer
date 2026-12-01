@@ -4,6 +4,7 @@ Schema: kleine Korrektur = 1.0.x, neue Funktion = 1.x.0, große Sprünge (2.0.0)
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 1.12.1 | 01.12.2026 | Steigender Ton: ă automatisch zu ǎ korrigiert, Scanner erkennt ǎ zuverlässiger |
 | 1.12.0 | 01.12.2026 | Versionsnummer im Menü und in den Einstellungen |
 | 1.11.4 | 01.12.2026 | Web: Versatz oben beim Kaltstart als Home-Bildschirm-App ausgleichen |
 | 1.11.3 | 01.12.2026 | Web: Scrollgefühl und gläserne Kopfzeile wie vorher |

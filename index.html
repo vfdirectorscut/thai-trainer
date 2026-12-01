@@ -405,7 +405,7 @@ button.mascot{background:none;border:0;padding:0;display:block;color:inherit}
 </main>
 
 <script>
-const APP_VERSION="1.12.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="1.12.1"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web"; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -434,7 +434,10 @@ function applyData(d){
   if(!Array.isArray(stats.chLessons))stats.chLessons=[];
   if(d.cfg&&typeof d.cfg==="object")cfg=Object.assign({},cfg,d.cfg);
   items.forEach(i=>{if(!i.id)i.id=uid()});
+  if(items.some(i=>fixLp(i.lp)!==String(i.lp||"")))setTimeout(()=>{items.forEach(i=>{i.lp=fixLp(i.lp)});save()},0);
 }
+/* Im Buch steht der steigende Ton als Hatschek (ǎ). Ein Bogen (ă) ist immer ein Erkennungsfehler. */
+const fixLp=t=>{const s=String(t||"");return /[\u0306\u0102\u0103\u0114\u0115\u012C\u012D\u014E\u014F\u016C\u016D]/.test(s)?s.normalize("NFD").replace(/\u0306/g,"\u030C").normalize("NFC"):s};
 function save(){
   try{localStorage.setItem("thai-vocab2",JSON.stringify({items,stats,cfg}))}catch(e){}
   clearTimeout(saveT);saveT=setTimeout(flush,800);
@@ -663,7 +666,7 @@ function renderData(){
     <label class="big ghost filebtn">Datei importieren<input id="impFile" type="file" accept=".json,application/json"></label>
     <div id="impBox">${impPend?impHtml():dataMsg?`<p class="mu" style="margin:10px 0 0">${esc(dataMsg)}</p>`:""}</div>`;
 }
-const exItem=i=>({id:String(i.id||""),thai:String(i.thai||""),lp:String(i.lp||""),de:String(i.de||""),lesson:String(i.lesson||""),part:String(i.part||"")});
+const exItem=i=>({id:String(i.id||""),thai:String(i.thai||""),lp:fixLp(i.lp),de:String(i.de||""),lesson:String(i.lesson||""),part:String(i.part||"")});
 async function exportData(){
   const out={format:FILE_FMT,version:1,exported:new Date().toISOString(),progress:expProg,
     items:items.map(i=>expProg?Object.assign(exItem(i),{box:i.box||0,reps:i.reps||0,due:i.due||0,last:i.last||0,lapses:i.lapses||0}):exItem(i))};
@@ -1311,7 +1314,7 @@ $("list").addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS
 $("mAdd").onclick=()=>{
   const t=$("mT").value.trim(),p=$("mP").value.trim(),d=$("mD").value.trim();
   if(!d||(!t&&!p))return;
-  items.push({id:uid(),thai:t,lp:p,de:d,lesson:$("mL").value.trim()||$("lesI").value.trim(),part:$("mPt").value.trim(),box:0,reps:0,due:0});
+  items.push({id:uid(),thai:t,lp:fixLp(p),de:d,lesson:$("mL").value.trim()||$("lesI").value.trim(),part:$("mPt").value.trim(),box:0,reps:0,due:0});
   ["mT","mP","mD"].forEach(k=>$(k).value="");save();renderManage();
 };
 function shrink(file){
@@ -1333,7 +1336,7 @@ $("photo").onchange=async e=>{
     const lim=await sample.limits();
     if(!lim.images){st.textContent="Bilder werden hier nicht unterstützt.";return}
     const blob=await shrink(f);
-    const prompt=`Das Bild zeigt eine Vokabelliste aus einem Thai-Lehrbuch für Deutschsprachige. Die Spalten sind von links nach rechts: Lautschrift, Thai-Schrift, Deutsch; lies die linke Spalte der Seite von oben nach unten, danach die rechte. Mehrzeilige deutsche Übersetzungen gehören zu genau einer Vokabel. Die Lektionsnummer steht in der großen blauen Überschrift (z. B. "1 Titel" bedeutet Lektion 1); Vokabeln unterhalb gehören zu dieser Lektion, bis eine neue Lektionsüberschrift folgt. Der Lektionsteil (z. B. A1, A2, B1, B5, Wi, Wa) steht als blauer Marker am Rand und gilt für diese und alle folgenden Vokabeln bis zum nächsten Marker; vor dem ersten Marker ist der Teil leer. Ignoriere am Bildrand angeschnittene Einträge der Nachbarseite. Extrahiere jede Vokabel als JSON-Array mit Objekten {"lesson":"Lektionsnummer","part":"Lektionsteil oder leer","thai":"Thai-Schrift","lp":"Lautschrift exakt so wie im Buch abgedruckt, inklusive aller Sonderzeichen, Tonmarkierungen und Schreibweisen; nichts korrigieren oder vereinheitlichen","de":"deutsche Bedeutung"}. Fehlt die Thai-Schrift, setze thai auf einen leeren String. Die Akzente und Sonderzeichen auf den Vokalen der Lautschrift (z. B. à â ǎ ô ũ ŭ ö ü) sowie die Groß- und Kleinschreibung einzelner Buchstaben (z. B. nÔOn) sind extrem wichtig, weil sie die Tonhöhe und Vokallänge anzeigen: Betrachte jedes Wort Zeichen für Zeichen und übernimm sie exakt, ohne sie zu glätten oder zu ergänzen. Füge jedem Objekt das Feld "unsure" hinzu: true, wenn du dir bei einem Akzent oder Zeichen dieses Eintrags nicht sicher bist, sonst false. Antworte ausschließlich mit dem JSON-Array.`;
+    const prompt=`Das Bild zeigt eine Vokabelliste aus einem Thai-Lehrbuch für Deutschsprachige. Die Spalten sind von links nach rechts: Lautschrift, Thai-Schrift, Deutsch; lies die linke Spalte der Seite von oben nach unten, danach die rechte. Mehrzeilige deutsche Übersetzungen gehören zu genau einer Vokabel. Die Lektionsnummer steht in der großen blauen Überschrift (z. B. "1 Titel" bedeutet Lektion 1); Vokabeln unterhalb gehören zu dieser Lektion, bis eine neue Lektionsüberschrift folgt. Der Lektionsteil (z. B. A1, A2, B1, B5, Wi, Wa) steht als blauer Marker am Rand und gilt für diese und alle folgenden Vokabeln bis zum nächsten Marker; vor dem ersten Marker ist der Teil leer. Ignoriere am Bildrand angeschnittene Einträge der Nachbarseite. Extrahiere jede Vokabel als JSON-Array mit Objekten {"lesson":"Lektionsnummer","part":"Lektionsteil oder leer","thai":"Thai-Schrift","lp":"Lautschrift exakt so wie im Buch abgedruckt, inklusive aller Sonderzeichen, Tonmarkierungen und Schreibweisen; nichts korrigieren oder vereinheitlichen","de":"deutsche Bedeutung"}. Fehlt die Thai-Schrift, setze thai auf einen leeren String. Die Akzente und Sonderzeichen auf den Vokalen der Lautschrift (z. B. à â á ǎ ǔ ö ü) sowie die Groß- und Kleinschreibung einzelner Buchstaben (z. B. nÔOn) sind extrem wichtig, weil sie die Tonhöhe und Vokallänge anzeigen: Betrachte jedes Wort Zeichen für Zeichen und übernimm sie exakt, ohne sie zu glätten oder zu ergänzen. Der steigende Ton ist immer ein Hatschek (ˇ wie in ǎ ǔ), nie ein Bogen (˘). Füge jedem Objekt das Feld "unsure" hinzu: true, wenn du dir bei einem Akzent oder Zeichen dieses Eintrags nicht sicher bist, sonst false. Antworte ausschließlich mit dem JSON-Array.`;
     const r=await sample(prompt,{images:[blob],cache:false,modelTier:"complex"});
     const clean=r.text.replace(/```json|```/g,"").trim();
     pending=JSON.parse(clean.slice(clean.indexOf("["),clean.lastIndexOf("]")+1));
@@ -1350,7 +1353,7 @@ $("prevList").oninput=e=>{const d=e.target.dataset;if(d.k)pending[d.i][d.k]=e.ta
 $("prevList").onclick=e=>{const r=e.target.dataset.r;if(r!==undefined){pending.splice(+r,1);showPrev()}};
 $("okAdd").onclick=()=>{
   let n=0;
-  pending.forEach(p=>{if(p.de){n++;items.push({id:uid(),thai:p.thai||"",lp:p.lp||"",de:p.de,lesson:String(p.lesson||"").trim(),part:String(p.part||"").trim(),box:0,reps:0,due:0})}});
+  pending.forEach(p=>{if(p.de){n++;items.push({id:uid(),thai:p.thai||"",lp:fixLp(p.lp),de:p.de,lesson:String(p.lesson||"").trim(),part:String(p.part||"").trim(),box:0,reps:0,due:0})}});
   pending=[];$("prev").hidden=true;$("imp").textContent=n+" Wörter hinzugefügt.";save();renderManage();
 };
 $("noAdd").onclick=()=>{pending=[];$("prev").hidden=true;$("imp").textContent=""};
