@@ -708,7 +708,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.0.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.1.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -725,7 +725,7 @@ let items=[],pending=[],S=null,saveFn=null,ready=false,curView="home",lastMissed
 let editId=null,delArm=null,delT=0,resetArm=false,resetT=0,saveT=0,busy=false,again=false;
 const freshStats=()=>({xp:0,streak:0,best:0,lastDay:"",today:{d:"",n:0,nw:0},ch:[],chOfferDay:"",chLessons:[],badges:[],perfects:0,bestCombo:0,goalDays:0,days:{},tones:{},perfectWeeks:0,months:{},monthT:{},rec:{}});
 let stats=freshStats();
-let cfg={from:"",to:"",goal:20,round:10,sound:true,speak:true,chLen:40,voice:"",rate:.85,mix:"bal",newGoal:5};
+let cfg={from:"",to:"",goal:15,round:10,sound:true,speak:true,chLen:40,voice:"",rate:.85,mix:"bal",newGoal:5};
 
 /* ---------- Speichern ---------- */
 function applyData(d){
@@ -736,6 +736,7 @@ function applyData(d){
   if(!Array.isArray(stats.ch))stats.ch=[];
   if(!Array.isArray(stats.chLessons))stats.chLessons=[];
   if(d.cfg&&typeof d.cfg==="object")cfg=Object.assign({},cfg,d.cfg);
+  if(!cfg.m21){cfg.m21=1;if(cfg.goal===20||cfg.goal===50)cfg.goal=cfg.goal===20?15:30;const t=stats.days&&stats.days[dayStr()];if(t){t.g=cfg.goal;t.dueT=Math.max(t.rv||0,Math.min(t.dueT||0,Math.max(5,cfg.goal-(t.newT||0))))}}
   items.forEach(i=>{if(!i.id)i.id=uid()});
   if(items.some(i=>fixLp(i.lp)!==String(i.lp||"")))setTimeout(()=>{items.forEach(i=>{i.lp=fixLp(i.lp)});save()},0);
 }
@@ -1189,6 +1190,8 @@ const LOTUS=[{n:"Üben",N:10,L:47,w:15},{n:"Neu",N:8,L:35,w:13},{n:"Wiederholen"
 let LGID=0;
 const RING_NAME=LOTUS.map(x=>x.n);
 const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+/* Wiederholungsziel: was nach den neuen Wörtern vom Tagesziel übrig bleibt (mindestens 5). Liegen mehr Wiederholungen an, warten sie. */
+const dueTarget=nT=>Math.min(Math.max(5,cfg.goal-nT),dueNowCount());
 function dueNowCount(){const now=Date.now();return items.filter(i=>!isNew(i)&&(i.due||0)<=now).length}
 function ensureDay(){
   if(!stats.days||typeof stats.days!=="object")stats.days={};
@@ -1196,7 +1199,8 @@ function ensureDay(){
   if(!d&&(!ready||!items.length))return{n:0,nw:0,rv:0,g:cfg.goal,newT:0,dueT:0,tmp:1};
   if(!d){
     const fresh=poolItems().filter(isNew).length;
-    d=stats.days[t]={n:0,nw:0,rv:0,g:cfg.goal,newT:Math.min(cfg.newGoal||5,fresh),dueT:Math.min(Math.max(10,(cfg.round||10)*2),dueNowCount())};
+    const nT=Math.min(cfg.newGoal||5,fresh);
+    d=stats.days[t]={n:0,nw:0,rv:0,g:cfg.goal,newT:nT,dueT:dueTarget(nT)};
     if(stats.today&&stats.today.d===t){d.n=stats.today.n||0;d.nw=stats.today.nw||0}
     applyRest();
     const ks=Object.keys(stats.days).sort();if(ks.length>400)ks.slice(0,ks.length-400).forEach(k=>delete stats.days[k]);
@@ -1833,10 +1837,22 @@ function plan(){
   const due=pool.filter(i=>!isNew(i)&&(i.due||0)<=now).sort((a,b)=>(a.due||0)-(b.due||0));
   const fresh=pool.filter(isNew).sort((a,b)=>ls.indexOf(lk(a))-ls.indexOf(lk(b)));
   const learnedN=items.filter(i=>!isNew(i)).length,R=cfg.round;
-  const base=Math.max(1,(learnedN<40?4:learnedN<150?3:2)+m.base);
   const left=Math.max(0,m.cap-newToday());
-  const nN=Math.max(0,Math.min(fresh.length,left,m.max,R,Math.max(base,R-due.length)));
-  return{due,fresh,left,newL:fresh.slice(0,nN),rev:due.slice(0,R-nN)};
+  const d=ensureDay(),remN=d.tmp?0:Math.max(0,(d.newT||0)-(d.nw||0)),remR=d.tmp?0:Math.max(0,(d.dueT||0)-(d.rv||0));
+  let nN,size=R;
+  if(remN+remR>0){
+    /* Tagesziel noch offen: die Runde füllt genau den Rest auf (mindestens 5 Wörter),
+       neue Wörter bekommen ihren Anteil zuerst, mindestens 40 % der Runde, solange noch welche für heute geplant sind. */
+    const restG=Math.max(0,(d.g||cfg.goal)-(d.n||0));
+    if(restG>0&&restG<R)size=Math.max(5,restG);
+    nN=remN?Math.max(Math.ceil(size*remN/(remN+remR)),Math.ceil(size*.4)):0;
+    nN=Math.min(nN,remN,fresh.length,left);
+    if(due.length<size-nN)nN=Math.min(fresh.length,left,m.max+2,size-due.length,Math.max(nN,size-due.length));
+  }else{
+    const base=Math.max(1,(learnedN<40?4:learnedN<150?3:2)+m.base);
+    nN=Math.max(0,Math.min(fresh.length,left,m.max,R,Math.max(base,R-due.length)));
+  }
+  return{due,fresh,left,newL:fresh.slice(0,nN),rev:due.slice(0,Math.max(0,size-nN))};
 }
 /* neue Wörter gleichmäßig zwischen die Wiederholungen verteilen */
 function interleave(rev,nw){
@@ -1855,7 +1871,7 @@ function buildSession(only){
     if(!list.length){extra=true;list=shuffle(poolItems().filter(i=>!isNew(i)).sort((a,b)=>(a.box||1)-(b.box||1)||(a.due||0)-(b.due||0)).slice(0,cfg.round))}
   }
   const queue=list.map(qOf);
-  if(!only&&queue.length>=5)queue.splice(Math.ceil(queue.length*.6),0,{match:true});
+  if(!only&&queue.length>=5&&ensureDay().mt!==1){queue.splice(Math.ceil(queue.length*.6),0,{match:true});const dd=ensureDay();if(!dd.tmp)dd.mt=1}
   S={t0:now,extra,pool:only?items.filter(i=>!isNew(i)):poolItems(),total:list.length,done:0,xp:0,combo:0,bestCombo:0,first:0,fresh:0,hardList:[],seen:[],state:"ask",
      xp0:stats.xp||0,n0:stats.today.d===dayStr()?stats.today.n:0,r0:ringP(ensureDay(),true),queue};
 }
@@ -1970,10 +1986,12 @@ function mtap(s,x){
 
 /* ======================= 2.0: Wiederholungsplanung mit FSRS =======================
    FSRS schätzt für jedes Wort die Stabilität S (Tage, nach denen die Erinnerung auf 90 % fällt) und die Schwierigkeit D (1–10).
-   Bewertung: 1 vergessen, 2 mit Mühe, 3 gewusst. Das nächste Wiedersehen liegt bei Behaltenswahrscheinlichkeit 90 %, also nach S Tagen.
+   Bewertung: 1 vergessen, 2 mit Mühe, 3 gewusst. Das nächste Wiedersehen liegt dort, wo die Behaltenswahrscheinlichkeit auf 85 % fällt (F_RET).
    Standard-Parameter von FSRS-5. Alte Stufen werden beim ersten Wiedersehen übernommen. */
 const FW=[0.40255,1.18385,3.173,15.69105,7.1949,0.5345,1.4604,0.0046,1.54575,0.1192,1.01925,1.9395,0.11,0.29605,2.2698,0.2315,2.9898,0.51655,0.6621];
 const F_DECAY=-0.5,F_FACTOR=19/81;
+/* Zielwert 85 % statt 90 %: Wiederholungen kommen gut 60 % später, das spart rund ein Drittel der Wiederholungen. */
+const F_RET=.85,F_IVL=(Math.pow(F_RET,1/F_DECAY)-1)/F_FACTOR;
 const fR=(t,S)=>Math.pow(1+F_FACTOR*t/S,F_DECAY);
 const fD0=G=>Math.min(10,Math.max(1,FW[4]-Math.exp(FW[5]*(G-1))+1));
 const boxFromS=S=>S<2?1:S<5?2:S<12?3:S<30?4:S<75?5:6;
@@ -1995,7 +2013,7 @@ function fsrsReview(it,G,now,wasNew){
     it.D=Math.min(10,Math.max(1,FW[7]*fD0(4)+(1-FW[7])*nD));
   }
   it.S=Math.max(.1,Math.min(36500,it.S));
-  let ivl=it.S;
+  let ivl=it.S*F_IVL;
   if(wasNew)ivl=Math.min(ivl,1);              /* neue Wörter kommen spätestens am nächsten Tag wieder */
   if(ivl>3)ivl*=0.95+Math.random()*.1;         /* kleine Streuung, damit nicht alles am selben Tag fällig wird */
   ivl=Math.max(ivl,1/6);                       /* frühestens nach 4 Stunden */
@@ -2333,7 +2351,7 @@ function renderSet(){
   const sp=canSpeak(),vl=thList();findVoice();
   $("vSet").innerHTML=
     `<div class="card"><h2 class="h">Einstellungen</h2>
-       <label class="fld">Tagesziel (äußerer Kranz)${sel("sGoal",[10,20,30,50],cfg.goal,v=>v+" Wörter")}</label>
+       <label class="fld">Tagesziel (äußerer Kranz)${sel("sGoal",[10,15,20,30],cfg.goal,v=>v+" Wörter")}</label>
        <label class="fld">Neue Wörter pro Tag (mittlerer Kranz)${sel("sNewG",[3,5,8,10],cfg.newGoal||5,v=>v+" Wörter")}</label>
        <label class="fld">Wörter pro Runde${sel("sRound",[6,8,10,15],cfg.round,v=>v+" Wörter")}</label>
        <label class="fld">Neue Wörter${sel("sMix",["new","bal","rev"],cfg.mix||"bal",v=>({new:"Viele (bis 40 pro Tag)",bal:"Ausgewogen (bis 25 pro Tag)",rev:"Wenige (bis 12 pro Tag)"})[v])}</label>
@@ -2352,11 +2370,11 @@ function renderSet(){
      <div class="card"><h2 class="h">So lernst du hier</h2>
        <p><b>Abrufen statt Nachlesen.</b> Jedes Wort wird zuerst aus dem Kopf abgefragt und erst danach gezeigt. Jedes neue Wort musst du in einer Runde zweimal richtig abrufen.</p>
        <p><b>Abstände, die mitlernen.</b> Die Planung (FSRS) schätzt für jedes Wort, wie schnell du es vergisst, und holt es kurz vorher wieder. Leichte Wörter kommen seltener, schwere öfter.</p>
-       <p><b>Fehler holen Wörter früher zurück.</b> Bei einem Fehler rutscht das Wort zwei Stufen zurück und kommt bald wieder.</p>
+       <p><b>Fehler holen Wörter früher zurück.</b> Bei einem Fehler schätzt die App das Wort als schwerer ein und holt es nach ein, zwei Tagen zurück.</p>
        <p><b>Dein Lotus.</b> Drei Blattkränze zeigen den Tag: außen das Tagesziel, in der Mitte neue Wörter, innen die fälligen Wiederholungen. Sind alle voll, erblüht der Lotus. Die Serie zählt die Tage mit erreichtem Tagesziel. Für jede Blütenwoche gibt es einen Ruhetag (höchstens zwei auf Vorrat), der automatisch einen verpassten Tag rettet.</p>
        <p><b>Reise mit Stationstests.</b> Jede Lektion ist eine Station. Ist die Lektion komplett gelernt, prüft ein Test ihre Wörter und ein paar ältere. Ab 80 % erreichst du die Station und bekommst ihren Stempel im Reisepass. Falsch beantwortete Wörter kommen früher zurück.</p>
-       <p><b>Neu und Wiederholung gemischt.</b> Jede Runde enthält neue Wörter in Buchreihenfolge, verteilt zwischen die Wiederholungen. Solange du noch wenige Wörter kannst, sind es mehr neue (bis zu 4 pro Runde, später 2 bis 3). Das Tageslimit für neue Wörter verhindert, dass sich Wiederholungen stapeln.</p>
-       <p style="margin:0"><b>Abwechslung.</b> Bedeutung wählen, Thai wählen, nur hören, Thai-Schrift lesen (abschaltbar), „Stimmt das?“ und freies Erinnern wechseln sich je nach Stufe ab. In jeder Runde wartet ein Paare-Spiel.</p></div>
+       <p><b>Neu und Wiederholung gemischt.</b> Neue Wörter kommen in Buchreihenfolge und zuerst dran: mindestens 40 % jeder Runde, bis dein Tagesziel für neue Wörter erreicht ist. Der Rest des Tagesziels gehört den Wiederholungen. Liegen mehr an, warten sie auf den nächsten Tag oder eine Zusatzrunde. Die letzte Runde des Tages ist nur so lang, wie dir zum Tagesziel noch fehlt.</p>
+       <p style="margin:0"><b>Abwechslung.</b> Bedeutung wählen, Thai wählen, nur hören, Thai-Schrift lesen (abschaltbar), „Stimmt das?“ und freies Erinnern wechseln sich je nach Stufe ab. In der ersten Runde des Tages wartet ein Paare-Spiel.</p></div>
      <div class="card"><button class="big ghost" data-act="reset">${resetArm?"Wirklich alles zurücksetzen?":"Lernfortschritt zurücksetzen"}</button><p class="mu" style="margin:8px 0 0">Deine Vokabeln bleiben erhalten, nur Stufen, Punkte und Serie werden gelöscht.</p></div>
      <p class="mu center" style="font-size:13px;margin:4px 0 0">${verText()}</p>`;
 }
@@ -2439,8 +2457,8 @@ document.addEventListener("input",e=>{if(e.target.id==="lexQ"){lexQ=e.target.val
 document.addEventListener("change",e=>{
   const id=e.target.id;
   if(id==="hFrom"||id==="hTo"){cfg.from=$("hFrom").value;cfg.to=$("hTo").value;save();renderHome()}
-  else if(id==="sGoal"){cfg.goal=+e.target.value;save()}
-  else if(id==="sNewG"){cfg.newGoal=+e.target.value;const d=ensureDay();if(!d.tmp)d.newT=Math.min(cfg.newGoal,poolItems().filter(isNew).length+(d.nw||0));save()}
+  else if(id==="sGoal"){cfg.goal=+e.target.value;const d=ensureDay();if(!d.tmp)d.dueT=Math.max(d.rv||0,dueTarget(d.newT||0));save()}
+  else if(id==="sNewG"){cfg.newGoal=+e.target.value;const d=ensureDay();if(!d.tmp){d.newT=Math.min(cfg.newGoal,poolItems().filter(isNew).length+(d.nw||0));d.dueT=Math.max(d.rv||0,dueTarget(d.newT))}save()}
   else if(id==="sRound"){cfg.round=+e.target.value;save()}
   else if(id==="sChLen"){cfg.chLen=+e.target.value;save()}
   else if(id==="sMix"){cfg.mix=e.target.value;save()}
