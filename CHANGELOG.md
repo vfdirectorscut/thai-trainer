@@ -4,6 +4,7 @@ Schema: kleine Korrektur = 1.0.x, neue Funktion = 1.x.0, große Sprünge (2.0.0)
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 2.3.2 | 05.12.2026 | Ergänzen und Korrigieren ohne Doppelte: Link enthält Wort-IDs, Import erkennt Wörter auch nach korrigierter Lautschrift oder Übersetzung wieder und merkt sich die Herkunft; Lernstand bleibt immer erhalten |
 | 2.3.1 | 05.12.2026 | Tagesziel passt sich an: neue Wörter plus fällige Wiederholungen, mindestens 5, höchstens die Einstellung (am ersten Tag also nur die neuen Wörter); letzte Runde füllt das Tagesziel jetzt genau auf |
 | 2.3.0 | 05.12.2026 | Link wahlweise mit Lernstand (zum Umziehen auf ein anderes Gerät), Export und Import mit Lernstand übernehmen jetzt auch FSRS-Werte und Eselsbrücken |
 | 2.2.0 | 05.12.2026 | Vokabeln per Link teilen: Link verschicken unter „Vokabeln verwalten“, Empfänger bekommt die Vokabeln beim Öffnen, auf dem iPhone geführt in drei Schritten mit „Vokabeln einfügen“ in der Home-Bildschirm-App |

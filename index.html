@@ -711,7 +711,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.3.1"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.3.2"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -1032,7 +1032,7 @@ function renderData(){
 }
 const exItem=i=>({id:String(i.id||""),thai:String(i.thai||""),lp:fixLp(i.lp),de:String(i.de||""),lesson:String(i.lesson||""),part:String(i.part||"")});
 const progItem=i=>{const o=Object.assign(exItem(i),{box:i.box||0,reps:i.reps||0,due:i.due||0,last:i.last||0,lapses:i.lapses||0});
-  if(i.S)Object.assign(o,{S:i.S,D:i.D,lr:i.lr||0});if(i.note)o.note=String(i.note);return o};
+  if(i.S)Object.assign(o,{S:i.S,D:i.D,lr:i.lr||0});if(i.note)o.note=String(i.note);if(i.sid)o.sid=String(i.sid);return o};
 function exportObj(prog){
   const out={format:FILE_FMT,version:1,exported:new Date().toISOString(),progress:prog,items:items.map(i=>prog?progItem(i):exItem(i))};
   if(prog){out.stats=stats;const c=Object.assign({},cfg);delete c.voice;out.cfg=c}
@@ -1062,16 +1062,24 @@ async function deliver(name,text){
   }catch(e){return "fail"}
 }
 const wKey=i=>fold(i.thai)+"|"+fold(i.lp)+"|"+fold(i.de);
+/* Wörter wiedererkennen, damit Ergänzungen und Korrekturen den Lernstand nie überschreiben:
+   1. gleiche ID (auch die ID, unter der das Wort vom Absender kam), 2. alles gleich,
+   3. gleiches Thai und gleiche Lautschrift (Deutsch korrigiert), 4. gleiches Thai und gleiches Deutsch (Lautschrift korrigiert).
+   Schritte 3 und 4 nur, wenn die Zuordnung eindeutig ist. */
 function planImport(d){
   const list=(Array.isArray(d)?d:d&&d.format===FILE_FMT&&Array.isArray(d.items)?d.items:null);
   if(!list)return null;
-  const byId=new Map(items.map(i=>[i.id,i])),byKey=new Map(items.map(i=>[wKey(i),i]));
-  let add=0,upd=0,same=0;const rows=[];
+  const byId=new Map();items.forEach(i=>{if(i.sid)byId.set(i.sid,i)});items.forEach(i=>byId.set(i.id,i));
+  const multi=f=>{const m=new Map();items.forEach(i=>{if(!i.thai)return;const k=f(i);m.set(k,m.has(k)?null:i)});return m};
+  const byKey=new Map(items.map(i=>[wKey(i),i])),byTL=multi(i=>fold(i.thai)+"|"+fold(i.lp)),byTD=multi(i=>fold(i.thai)+"|"+fold(i.de));
+  const used=new Set();let add=0,upd=0,same=0;const rows=[];
   list.forEach(r=>{
     if(!r||typeof r!=="object")return;
     const f=exItem(r);if(!f.de||(!f.thai&&!f.lp))return;
-    const m=(f.id&&byId.get(f.id))||byKey.get(wKey(f));
-    if(m){const ch=["thai","lp","de","lesson","part"].some(k=>String(m[k]||"")!==f[k]);ch?upd++:same++}else add++;
+    const ok=m=>m&&!used.has(m)?m:null;
+    let m=ok(f.id&&byId.get(f.id))||ok(byKey.get(wKey(f)));
+    if(!m&&f.thai)m=ok(byTL.get(fold(f.thai)+"|"+fold(f.lp)))||ok(byTD.get(fold(f.thai)+"|"+fold(f.de)));
+    if(m){used.add(m);const ch=["thai","lp","de","lesson","part"].some(k=>String(m[k]||"")!==f[k]);ch?upd++:same++}else add++;
     rows.push({f,m,p:r});
   });
   return{rows,add,upd,same,hasProg:!!(d&&d.progress),stats:d&&d.stats,cfg:d&&d.cfg,useProg:false};
@@ -1093,6 +1101,8 @@ function applyImport(){
     if(prog){t.box=Math.max(0,Math.min(6,num(r.box)));t.reps=num(r.reps);t.due=num(r.due);t.lapses=num(r.lapses);if(r.last)t.last=num(r.last);
       if(num(r.S)>0){t.S=num(r.S);t.D=num(r.D)||5;t.lr=num(r.lr)||t.last||0}else{delete t.S;delete t.D;delete t.lr}}
     if(r.note&&!t.note)t.note=String(r.note).slice(0,200);
+    if(prog&&r.sid&&!t.sid)t.sid=String(r.sid);
+    if(f.id&&t.id!==f.id)t.sid=f.id;
     if(!m){items.push(t);ids.add(t.id)}
   });
   if(prog&&p.stats&&typeof p.stats==="object")stats=Object.assign(freshStats(),JSON.parse(JSON.stringify(p.stats)));
@@ -1126,7 +1136,7 @@ async function zip(u8,dir){
   const out=new Response(new Blob([u8]).stream().pipeThrough(cs));return new Uint8Array(await out.arrayBuffer());
 }
 async function encodeShare(list,prog){
-  const data=prog?exportObj(true):list.map(i=>[i.thai||"",fixLp(i.lp),i.de||"",String(i.lesson||""),String(i.part||"")]);
+  const data=prog?exportObj(true):list.map(i=>[i.thai||"",fixLp(i.lp),i.de||"",String(i.lesson||""),String(i.part||""),String(i.id||"")]);
   const raw=new TextEncoder().encode(JSON.stringify(data));
   try{if(window.CompressionStream)return "z"+b64u(await zip(raw,true))}catch(e){}
   return "j"+b64u(raw);
@@ -1138,7 +1148,7 @@ async function decodeShare(code){
     const rows=JSON.parse(new TextDecoder().decode(u8));
     if(rows&&rows.format===FILE_FMT&&Array.isArray(rows.items))return rows;   /* mit Lernstand */
     if(!Array.isArray(rows))return null;
-    return rows.filter(r=>Array.isArray(r)).map(r=>({thai:String(r[0]||""),lp:String(r[1]||""),de:String(r[2]||""),lesson:String(r[3]||""),part:String(r[4]||"")}));
+    return rows.filter(r=>Array.isArray(r)).map(r=>({thai:String(r[0]||""),lp:String(r[1]||""),de:String(r[2]||""),lesson:String(r[3]||""),part:String(r[4]||""),id:String(r[5]||"")}));
   }catch(e){return null}
 }
 const codeFrom=t=>{const m=String(t||"").match(/#v=([A-Za-z0-9_\-]+)/);return m?m[1]:null};
