@@ -2,7 +2,10 @@
 
 Ein kleiner, spielerischer Vokabeltrainer für Thai: Lernrunden mit wachsenden Abständen (Spaced Repetition), Challenge, Lexikon, Vorlesen, Abzeichen und ein Elefant als Maskottchen.
 
-**Es sind keine Vokabeln enthalten.** Die App startet leer. Vokabeln kommen als Datei hinein (Menü → Vokabeln verwalten → Datei importieren), zum Beispiel exportiert aus dem Thai-Scanner oder von jemandem, der dasselbe Lehrbuch nutzt.
+**Es sind keine Vokabeln enthalten.** Die App startet leer. Vokabeln kommen per Link oder als Datei hinein:
+
+- **Link:** Unter „Vokabeln verwalten → Mit anderen teilen“ entsteht ein Link zu dieser App, in dem die Vokabeln komprimiert hinter dem `#` stecken. Dieser Teil einer Adresse wird nie an einen Server geschickt, die Vokabeln liegen also nicht auf GitHub. Wer den Link öffnet, bekommt die Vokabeln direkt in die App. Auf dem iPhone haben Apps vom Home-Bildschirm einen eigenen Speicher; darum führt die App dort durch drei Schritte: Link kopieren, zum Home-Bildschirm hinzufügen, in der App „Vokabeln einfügen“ tippen.
+- **Datei:** Menü → Vokabeln verwalten → Datei importieren, zum Beispiel exportiert aus dem Thai-Scanner.
 
 ## Daten
 

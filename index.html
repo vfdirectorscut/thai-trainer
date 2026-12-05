@@ -232,6 +232,8 @@ input[type=search]{-webkit-appearance:none;appearance:none}
 @keyframes instFade{from{opacity:0}to{opacity:1}}
 .filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:10px}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.sharebox{width:100%;min-height:92px;font:14px/1.4 var(--font-b,inherit);border-radius:12px;padding:10px;border:2px solid var(--bd);background:var(--soft);color:var(--tx);resize:vertical;margin-top:10px}
+.pastecard .big{margin-top:4px}
 .impbox{margin-top:12px;padding:12px;border-radius:14px;background:var(--soft)}
 .big:disabled{opacity:.5}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -688,6 +690,7 @@ button.tripcard2{cursor:pointer}
         <div class="row2" style="margin-top:10px"><button class="big green" id="okAdd" style="font-size:16px">Alle hinzufügen</button><button class="big ghost" id="noAdd" style="font-size:16px">Verwerfen</button></div>
       </div>
     </div>
+    <div class="card" id="shareCard"></div>
     <div class="card" id="dataCard"></div>
     <div class="card">
       <h2 class="h">Einzelnes Wort hinzufügen</h2>
@@ -708,7 +711,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.1.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.2.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -760,7 +763,7 @@ async function initStore(){
     if(l)applyData(JSON.parse(l));
     else{const o=localStorage.getItem("thai-vocab");if(o){const a=JSON.parse(o);if(Array.isArray(a))items=a}}
   }catch(e){}
-  if(IS_WEB){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}ready=true;refresh();return}
+  if(IS_WEB){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}ready=true;refresh();checkShareHash();window.addEventListener("hashchange",checkShareHash);return}
   setTimeout(()=>{if(!ready){ready=true;refresh()}},5000);
   refresh();
   try{
@@ -1104,6 +1107,124 @@ document.addEventListener("change",e=>{
   rd.readAsText(f);e.target.value="";
 });
 
+/* ---------- Teilen per Link ----------
+   Die Vokabeln (ohne Lernstand) stecken komprimiert im Teil hinter # der Web-App-Adresse.
+   Dieser Teil wird nie an einen Server geschickt: GitHub sieht nur die leere App, die Vokabeln reisen nur in der Nachricht. */
+const WEB_URL="https://vfdirectorscut.github.io/thai-trainer/";
+const b64u=u8=>{let s="";for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const ub64=t=>{const s=atob(t.replace(/-/g,"+").replace(/_/g,"/"));const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+async function zip(u8,dir){
+  const cs=dir?new CompressionStream("deflate-raw"):new DecompressionStream("deflate-raw");
+  const out=new Response(new Blob([u8]).stream().pipeThrough(cs));return new Uint8Array(await out.arrayBuffer());
+}
+async function encodeShare(list){
+  const rows=list.map(i=>[i.thai||"",fixLp(i.lp),i.de||"",String(i.lesson||""),String(i.part||"")]);
+  const raw=new TextEncoder().encode(JSON.stringify(rows));
+  try{if(window.CompressionStream)return "z"+b64u(await zip(raw,true))}catch(e){}
+  return "j"+b64u(raw);
+}
+async function decodeShare(code){
+  try{
+    const k=code[0],body=code.slice(1);let u8=ub64(body);
+    if(k==="z")u8=await zip(u8,false);else if(k!=="j")return null;
+    const rows=JSON.parse(new TextDecoder().decode(u8));
+    if(!Array.isArray(rows))return null;
+    return rows.filter(r=>Array.isArray(r)).map(r=>({thai:String(r[0]||""),lp:String(r[1]||""),de:String(r[2]||""),lesson:String(r[3]||""),part:String(r[4]||"")}));
+  }catch(e){return null}
+}
+const codeFrom=t=>{const m=String(t||"").match(/#v=([A-Za-z0-9_\-]+)/);return m?m[1]:null};
+/* Absender: Link vorab bauen, damit Teilen und Kopieren direkt im Tipp passieren (Safari verlangt das) */
+let shareLink="",shareFor=-1,shareMsg="";
+async function prepShare(){
+  const n=items.length;if(!n){shareLink="";return}
+  if(shareFor===n&&shareLink)return;
+  shareFor=n;shareLink=WEB_URL+"#v="+await encodeShare(items);renderShare();
+}
+const shareText=()=>`Lern mit mir Thai! Öffne diesen Link auf deinem Handy, dann sind meine ${items.length} Vokabeln gleich in der App:\n${shareLink}`;
+function renderShare(){
+  const c=$("shareCard");if(!c)return;
+  if(!items.length){c.hidden=true;return}c.hidden=false;
+  if(!shareLink||shareFor!==items.length){c.innerHTML=`<h2 class="h">Mit anderen teilen</h2><p class="mu">Link wird vorbereitet …</p>`;prepShare();return}
+  c.innerHTML=`<h2 class="h">Mit anderen teilen</h2>
+    <p class="mu">Ein Link zur Thai-Trainer-Web-App, in dem deine ${items.length} Vokabeln stecken, ohne deinen Lernstand. Wer ihn öffnet, folgt einer kurzen Anleitung und hat die Vokabeln in der App. Die Vokabeln landen auf keinem Server, sie stecken nur im Link.</p>
+    <button class="big" data-act="sharego">${ico("gift","20px")} Link verschicken</button>
+    ${shareMsg?`<p class="mu" style="margin:8px 0 0">${esc(shareMsg)}</p>`:""}
+    ${shareMsg&&/markieren/.test(shareMsg)?`<textarea class="sharebox" readonly id="shareTxt">${esc(shareText())}</textarea>`:""}
+    <p class="mu" style="margin:8px 0 0">Hast du neue Lektionen gescannt, schick einfach einen neuen Link. Beim Öffnen kommen nur die neuen Wörter dazu, der Lernstand bleibt.</p>`;
+}
+async function shareGo(){
+  const text=shareText();
+  if(IS_WEB&&navigator.share){try{await navigator.share({text});shareMsg="";return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(text);shareMsg="Nachricht mit Link kopiert. Füge sie in WhatsApp, iMessage oder eine Mail ein.";}
+  catch(e){shareMsg="Kopieren hat hier nicht geklappt. Text markieren und kopieren:";}
+  renderShare();
+  const t=$("shareTxt");if(t){t.focus();t.select()}
+}
+/* Empfänger */
+let shareCode=null;
+async function takeShare(code,opts={}){
+  const list=await decodeShare(code);
+  if(!list||!list.length){toast("Link unvollständig");return false}
+  const p=planImport(list);if(!p)return false;
+  if(!p.add&&!p.upd){if(!opts.quiet)toast("Schon alles da");return true}
+  impPend=p;
+  if(items.length&&!opts.sure){shareConfirm(p);return true}
+  applyImport();refresh();toast(`${p.add} Vokabeln da!`);petals&&petals(16);
+  return true;
+}
+function shareSheet(html){
+  const old=$("shr");if(old)old.remove();
+  const d=document.createElement("div");d.id="shr";d.className="inst";
+  d.innerHTML=`<div class="instsheet" role="dialog" aria-modal="true" aria-labelledby="shrT"><button class="icon instx" data-act="shrno" aria-label="Schließen">✕</button>${html}</div>`;
+  document.body.appendChild(d);
+}
+function shareConfirm(p){
+  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">Vokabeln aus dem Link</b><p class="mu">${p.add} neue Wörter${p.upd?` und ${p.upd} Korrekturen`:""}. Dein Lernstand bleibt, wie er ist.</p></div></div>
+    <button class="big" data-act="shrok">Übernehmen</button><button class="big ghost" data-act="shrno">Abbrechen</button>`);
+}
+/* iPhone im Browser: Home-Bildschirm-Apps haben auf iOS einen eigenen Speicher. Darum: Link kopieren, App hinzufügen, dort einfügen. */
+function shareIOS(n){
+  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">Sawàddii! Hier warten ${n} Vokabeln auf dich.</b><p class="mu">Drei kurze Schritte, dann lernst du mit der App vom Home-Bildschirm.</p></div></div>
+    <ol class="steps">
+      <li><span class="sn">1</span><span>Tippe auf <b>Link kopieren</b>. Darin stecken die Vokabeln.<button class="big" data-act="shrcopy" id="shrCopy" style="margin-top:8px">Link kopieren</button></span></li>
+      <li><span class="sn">2</span><span>Tippe in der Adressleiste auf das Menü <span class="kbd">${MENU_SVG}</span>, dann auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span> und <b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</span></li>
+      <li><span class="sn">3</span><span>Öffne den Thai-Trainer vom Home-Bildschirm und tippe dort auf <b>Vokabeln einfügen</b>.</span></li></ol>
+    <p class="mu" style="margin:0 0 6px">Klappt nur in Safari. Bist du gerade in WhatsApp oder einer anderen App, öffne den Link zuerst in Safari.</p>
+    <button class="big ghost" data-act="shrweb">Erst einmal hier im Browser ausprobieren</button>`);
+}
+async function shareCopy(){
+  const b=$("shrCopy");
+  try{await navigator.clipboard.writeText(WEB_URL+"#v="+shareCode);if(b){b.textContent="✓ Kopiert";b.classList.add("green")}}
+  catch(e){if(b)b.textContent="Kopieren ging nicht: halte den Link in deiner Nachricht gedrückt und wähle Kopieren"}
+}
+/* Home-Bildschirm-App ohne Vokabeln: einfügen aus der Zwischenablage */
+let pasteMsg="";
+async function pasteShare(){
+  let t="";
+  try{t=await navigator.clipboard.readText()}catch(e){}
+  const c=codeFrom(t);
+  if(!c){pasteMsg="In der Zwischenablage ist kein Vokabel-Link. Halte den Link in deiner Nachricht gedrückt, wähle Kopieren und tippe dann noch einmal hier.";refresh();return}
+  pasteMsg="";await takeShare(c,{sure:true});
+}
+function pasteCard(){
+  if(!IS_WEB||items.length)return"";
+  return `<div class="card pastecard"><h2 class="h">Vokabeln aus einem Link</h2>
+    <p class="mu">Hat dir jemand einen Thai-Trainer-Link geschickt? Kopiere ihn und tippe hier. Eine Vokabel-Datei kannst du auch über das Menü unter „Vokabeln verwalten“ importieren.</p>
+    <button class="big" data-act="paste">Vokabeln einfügen</button>
+    ${pasteMsg?`<p class="mu" style="margin:8px 0 0">${esc(pasteMsg)}</p>`:""}
+    <details style="margin-top:8px"><summary class="mu">Link selbst einfügen</summary><textarea class="sharebox" id="pasteTxt" placeholder="Link hier einfügen"></textarea><button class="small" data-act="pastetxt" style="margin-top:6px">Übernehmen</button></details></div>`;
+}
+async function checkShareHash(){
+  if(!IS_WEB)return;
+  const c=codeFrom(location.hash);if(!c)return;
+  shareCode=c;
+  try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+  if(isIOS()&&!isStandalone()){
+    const list=await decodeShare(c);if(!list){toast("Link unvollständig");return}
+    hideInstall(false);shareIOS(list.length);return;
+  }
+  await takeShare(c);
+}
 /* ---------- Auf den Home-Bildschirm (nur Web-Version) ---------- */
 let instEvt=null;
 const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(e){return false}};
@@ -1112,7 +1233,7 @@ const SHARE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const MENU_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>';
 function instLater(){try{return +localStorage.getItem("thai-inst")||0}catch(e){return 0}}
 function maybeInstall(force){
-  if(!IS_WEB||isStandalone()||$("inst"))return;
+  if(!IS_WEB||isStandalone()||$("inst")||$("shr"))return;
   if(!force){
     if(Date.now()-instLater()<5*864e5||curView!=="home")return;
     if(!instEvt&&!isIOS())return;
@@ -1144,7 +1265,7 @@ const NEWS=[
   ["speaker","Neue Klänge","Glockenspiel und Gong statt Pieptönen."]
 ];
 function maybeNews(){
-  if(BETA||IS_SCAN||!ready||curView!=="home"||$("news")||$("inst"))return;
+  if(BETA||IS_SCAN||!ready||curView!=="home"||$("news")||$("inst")||$("shr"))return;
   if(IS_WEB&&!isStandalone())return;
   if(cfg.news===NEWS_VER)return;
   if(!items.length){cfg.news=NEWS_VER;save();return}
@@ -1792,7 +1913,7 @@ function renderHome(){
   const learned=pool.filter(i=>!isNew(i)),p=plan(),nN=p.newL.length,nR=p.rev.length;
   const d=ensureDay(),rp=ringP(d,true),bloom=rp.every(x=>x>=1),goalOk=rp[0]>=1,nx=nextStation();
   let msg,label="Los geht's";
-  if(!items.length)msg=IS_WEB?"Willkommen! Öffne oben das Menü, gehe zu „Vokabeln verwalten“ und importiere eine Vokabel-Datei.":"Willkommen! Öffne oben das Menü und importiere deine ersten Vokabeln aus dem Lehrbuch.";
+  if(!items.length)msg=IS_WEB?"Sawàddii! Ich bin dein Thai-Trainer. Füge unten die Vokabeln ein, die dir jemand geschickt hat, dann geht es los.":"Willkommen! Öffne oben das Menü und importiere deine ersten Vokabeln aus dem Lehrbuch.";
   else if(!pool.length)msg="In diesem Bereich gibt es keine Wörter. Wähle unten einen anderen Lernstoff.";
   else if(nN+nR>0){
     msg="Nächste Runde: "+[nN&&`${nN} ${nN===1?"neues Wort":"neue Wörter"}`,nR&&`${nR} ${nR===1?"Wiederholung":"Wiederholungen"}`].filter(Boolean).join(" und ")+".";
@@ -1811,7 +1932,7 @@ function renderHome(){
   const canStart=ready&&pool.length>0&&(nN+nR>0||learned.length>0);
   const opts=ls.map(l=>`<option value="${esc(l)}">Lektion ${esc(l)}</option>`).join("");
   $("vHome").innerHTML=
-    hero(mood,msg)+`
+    hero(mood,msg)+pasteCard()+`
      <button class="big" data-act="start"${canStart?"":" disabled"}>${ready?label:"Lade deine Wörter …"}</button>
      ${items.length&&ensureDay().gift===1?giftHtml():""}
      ${items.length?lotusCard():""}
@@ -2295,7 +2416,7 @@ function renderManage(){
     h+=`<details data-l="${esc(l)}"${openL.has(l)?" open":""}><summary>${l?"Lektion "+esc(l):"Ohne Lektion"} <span class="mu">· ${g.length}</span></summary>${g.map(rowHtml).join("")}</details>`;
   });
   $("list").innerHTML=h||`<p class="mu">Noch keine Vokabeln. ${IS_WEB?"Importiere oben eine Vokabel-Datei.":"Importiere oben ein Foto aus dem Lehrbuch."}</p>`;
-  renderData();
+  renderData();renderShare();
 }
 $("list").addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS"){if(d.open)openL.add(d.dataset.l);else openL.delete(d.dataset.l)}},true);
 $("mAdd").onclick=()=>{
@@ -2421,6 +2542,13 @@ function act(a,b){
     case"pet":pet(b);break;
     case"instno":hideInstall(true);break;
     case"newsok":hideNews();break;
+    case"sharego":shareGo();break;
+    case"shrok":{const d=$("shr");if(d)d.remove();if(impPend){const p=impPend;applyImport();refresh();toast(`${p.add} neue Vokabeln`)}break}
+    case"shrno":{const d=$("shr");if(d)d.remove();impPend=null;break}
+    case"shrcopy":shareCopy();break;
+    case"shrweb":{const d=$("shr");if(d)d.remove();if(shareCode)takeShare(shareCode);break}
+    case"paste":pasteShare();break;
+    case"pastetxt":{const c=codeFrom(($("pasteTxt")||{}).value);if(c){pasteMsg="";takeShare(c,{sure:true})}else{pasteMsg="Das ist kein Vokabel-Link.";refresh()}break}
     case"instgo":doInstall();break;
     case"instshow":maybeInstall(true);break;
     case"expmode":expProg=b.dataset.m==="1";dataMsg="";renderData();break;

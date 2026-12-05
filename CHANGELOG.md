@@ -4,6 +4,7 @@ Schema: kleine Korrektur = 1.0.x, neue Funktion = 1.x.0, große Sprünge (2.0.0)
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 2.2.0 | 05.12.2026 | Vokabeln per Link teilen: Link verschicken unter „Vokabeln verwalten“, Empfänger bekommt die Vokabeln beim Öffnen, auf dem iPhone geführt in drei Schritten mit „Vokabeln einfügen“ in der Home-Bildschirm-App |
 | 2.1.0 | 04.12.2026 | Kürzerer Lerntag: Tagesziel 15 statt 20 Wörter, neue Wörter zuerst und mindestens 40 % jeder Runde, Wiederholungsziel = Rest des Tagesziels, letzte Runde nur so lang wie nötig, Paare-Spiel einmal am Tag, Wiederholungen bei 85 % statt 90 % Erinnerung (rund ein Drittel weniger) |
 | 2.0.0 | 02.12.2026 | Version 2: täglicher Lotus mit drei Kränzen und Tagesgeschenk (Kulturkarten), Serie mit Ruhetagen, Lernreise mit Stationstests und Reisepass, Tontraining, Statistik mit Kalender und Level, Wiederholungen nach FSRS, Silbenbaukasten, Fehlerhinweise, Problemwörter mit Eselsbrücken, eigenes Symbolset, neue Klänge, Web: offline nutzbar, Neuigkeiten beim ersten Start |
 | 1.12.1 | 01.12.2026 | Steigender Ton: ă automatisch zu ǎ korrigiert, Scanner erkennt ǎ zuverlässiger |
