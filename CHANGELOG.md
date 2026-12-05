@@ -4,6 +4,7 @@ Schema: kleine Korrektur = 1.0.x, neue Funktion = 1.x.0, große Sprünge (2.0.0)
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 2.3.1 | 05.12.2026 | Tagesziel passt sich an: neue Wörter plus fällige Wiederholungen, mindestens 5, höchstens die Einstellung (am ersten Tag also nur die neuen Wörter); letzte Runde füllt das Tagesziel jetzt genau auf |
 | 2.3.0 | 05.12.2026 | Link wahlweise mit Lernstand (zum Umziehen auf ein anderes Gerät), Export und Import mit Lernstand übernehmen jetzt auch FSRS-Werte und Eselsbrücken |
 | 2.2.0 | 05.12.2026 | Vokabeln per Link teilen: Link verschicken unter „Vokabeln verwalten“, Empfänger bekommt die Vokabeln beim Öffnen, auf dem iPhone geführt in drei Schritten mit „Vokabeln einfügen“ in der Home-Bildschirm-App |
 | 2.1.0 | 04.12.2026 | Kürzerer Lerntag: Tagesziel 15 statt 20 Wörter, neue Wörter zuerst und mindestens 40 % jeder Runde, Wiederholungsziel = Rest des Tagesziels, letzte Runde nur so lang wie nötig, Paare-Spiel einmal am Tag, Wiederholungen bei 85 % statt 90 % Erinnerung (rund ein Drittel weniger) |

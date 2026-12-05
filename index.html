@@ -711,7 +711,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.3.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.3.1"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -740,6 +740,7 @@ function applyData(d){
   if(!Array.isArray(stats.chLessons))stats.chLessons=[];
   if(d.cfg&&typeof d.cfg==="object")cfg=Object.assign({},cfg,d.cfg);
   if(!cfg.m21){cfg.m21=1;if(cfg.goal===20||cfg.goal===50)cfg.goal=cfg.goal===20?15:30;const t=stats.days&&stats.days[dayStr()];if(t){t.g=cfg.goal;t.dueT=Math.max(t.rv||0,Math.min(t.dueT||0,Math.max(5,cfg.goal-(t.newT||0))))}}
+  if(!cfg.m231){cfg.m231=1;const t=stats.days&&stats.days[dayStr()];if(t)t.g=Math.max(Math.min(t.n||0,cfg.goal),Math.min(cfg.goal,Math.max(5,(t.newT||0)+(t.dueT||0))))}
   items.forEach(i=>{if(!i.id)i.id=uid()});
   if(items.some(i=>fixLp(i.lp)!==String(i.lp||"")))setTimeout(()=>{items.forEach(i=>{i.lp=fixLp(i.lp)});save()},0);
 }
@@ -1331,6 +1332,10 @@ const RING_NAME=LOTUS.map(x=>x.n);
 const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 /* Wiederholungsziel: was nach den neuen Wörtern vom Tagesziel übrig bleibt (mindestens 5). Liegen mehr Wiederholungen an, warten sie. */
 const dueTarget=nT=>Math.min(Math.max(5,cfg.goal-nT),dueNowCount());
+/* Tagesziel = neue Wörter + fällige Wiederholungen, mindestens 5, höchstens die Einstellung.
+   An Tagen mit wenig Fälligem wird der Tag also kürzer statt mit zusätzlichen neuen Wörtern aufgefüllt. */
+const dayGoal=(nT,dT)=>Math.min(cfg.goal,Math.max(5,(nT||0)+(dT||0)));
+function retarget(d){if(!d||d.tmp)return;d.dueT=Math.max(d.rv||0,dueTarget(d.newT||0));d.g=Math.max(Math.min(d.n||0,cfg.goal),dayGoal(d.newT,d.dueT))}
 function dueNowCount(){const now=Date.now();return items.filter(i=>!isNew(i)&&(i.due||0)<=now).length}
 function ensureDay(){
   if(!stats.days||typeof stats.days!=="object")stats.days={};
@@ -1339,12 +1344,13 @@ function ensureDay(){
   if(!d){
     const fresh=poolItems().filter(isNew).length;
     const nT=Math.min(cfg.newGoal||5,fresh);
-    d=stats.days[t]={n:0,nw:0,rv:0,g:cfg.goal,newT:nT,dueT:dueTarget(nT)};
+    const dT=dueTarget(nT);
+    d=stats.days[t]={n:0,nw:0,rv:0,g:dayGoal(nT,dT),newT:nT,dueT:dT};
     if(stats.today&&stats.today.d===t){d.n=stats.today.n||0;d.nw=stats.today.nw||0}
     applyRest();
     const ks=Object.keys(stats.days).sort();if(ks.length>400)ks.slice(0,ks.length-400).forEach(k=>delete stats.days[k]);
   }
-  d.g=cfg.goal;
+  if(!d.g)d.g=dayGoal(d.newT,d.dueT);
   return d;
 }
 function ringP(d,live){
@@ -1988,8 +1994,11 @@ function plan(){
     nN=Math.min(nN,remN,fresh.length,left);
     if(due.length<size-nN)nN=Math.min(fresh.length,left,m.max+2,size-due.length,Math.max(nN,size-due.length));
   }else{
+    const restG=d.tmp?0:Math.max(0,(d.g||cfg.goal)-(d.n||0));
+    if(restG>0&&restG<R)size=Math.max(5,restG);
     const base=Math.max(1,(learnedN<40?4:learnedN<150?3:2)+m.base);
-    nN=Math.max(0,Math.min(fresh.length,left,m.max,R,Math.max(base,R-due.length)));
+    nN=Math.max(0,Math.min(fresh.length,left,m.max,size,Math.max(base,size-due.length)));
+    if(due.length<size-nN)nN=Math.min(fresh.length,left,size-due.length);
   }
   return{due,fresh,left,newL:fresh.slice(0,nN),rev:due.slice(0,Math.max(0,size-nN))};
 }
@@ -2348,7 +2357,7 @@ function cont(){
     touchDay();stats.today.n=(stats.today.n||0)+1;
     if(wasNew){S.fresh++;stats.today.nw=(stats.today.nw||0)+1}
     {const dd=ensureDay();dd.n=(dd.n||0)+1;if(wasNew)dd.nw=(dd.nw||0)+1;else dd.rv=(dd.rv||0)+1}
-    if(stats.today.n===cfg.goal)stats.goalDays=(stats.goalDays||0)+1;
+    if(stats.today.n===ensureDay().g)stats.goalDays=(stats.goalDays||0)+1;
     ringCheck(pB);
     save();
   }else S.queue.splice(Math.min(S.queue.length,3),0,q);
@@ -2490,7 +2499,7 @@ function renderSet(){
   const sp=canSpeak(),vl=thList();findVoice();
   $("vSet").innerHTML=
     `<div class="card"><h2 class="h">Einstellungen</h2>
-       <label class="fld">Tagesziel (äußerer Kranz)${sel("sGoal",[10,15,20,30],cfg.goal,v=>v+" Wörter")}</label>
+       <label class="fld">Tagesziel, höchstens (äußerer Kranz)${sel("sGoal",[10,15,20,30],cfg.goal,v=>v+" Wörter")}</label>
        <label class="fld">Neue Wörter pro Tag (mittlerer Kranz)${sel("sNewG",[3,5,8,10],cfg.newGoal||5,v=>v+" Wörter")}</label>
        <label class="fld">Wörter pro Runde${sel("sRound",[6,8,10,15],cfg.round,v=>v+" Wörter")}</label>
        <label class="fld">Neue Wörter${sel("sMix",["new","bal","rev"],cfg.mix||"bal",v=>({new:"Viele (bis 40 pro Tag)",bal:"Ausgewogen (bis 25 pro Tag)",rev:"Wenige (bis 12 pro Tag)"})[v])}</label>
@@ -2512,7 +2521,7 @@ function renderSet(){
        <p><b>Fehler holen Wörter früher zurück.</b> Bei einem Fehler schätzt die App das Wort als schwerer ein und holt es nach ein, zwei Tagen zurück.</p>
        <p><b>Dein Lotus.</b> Drei Blattkränze zeigen den Tag: außen das Tagesziel, in der Mitte neue Wörter, innen die fälligen Wiederholungen. Sind alle voll, erblüht der Lotus. Die Serie zählt die Tage mit erreichtem Tagesziel. Für jede Blütenwoche gibt es einen Ruhetag (höchstens zwei auf Vorrat), der automatisch einen verpassten Tag rettet.</p>
        <p><b>Reise mit Stationstests.</b> Jede Lektion ist eine Station. Ist die Lektion komplett gelernt, prüft ein Test ihre Wörter und ein paar ältere. Ab 80 % erreichst du die Station und bekommst ihren Stempel im Reisepass. Falsch beantwortete Wörter kommen früher zurück.</p>
-       <p><b>Neu und Wiederholung gemischt.</b> Neue Wörter kommen in Buchreihenfolge und zuerst dran: mindestens 40 % jeder Runde, bis dein Tagesziel für neue Wörter erreicht ist. Der Rest des Tagesziels gehört den Wiederholungen. Liegen mehr an, warten sie auf den nächsten Tag oder eine Zusatzrunde. Die letzte Runde des Tages ist nur so lang, wie dir zum Tagesziel noch fehlt.</p>
+       <p><b>Neu und Wiederholung gemischt.</b> Neue Wörter kommen in Buchreihenfolge und zuerst dran: mindestens 40 % jeder Runde, bis dein Tagesziel für neue Wörter erreicht ist. Der Rest des Tagesziels gehört den Wiederholungen. Ist wenig fällig, wird das Tagesziel kleiner, zum Beispiel am ersten Tag nur deine neuen Wörter. Liegen mehr an, warten sie auf den nächsten Tag oder eine Zusatzrunde. Die letzte Runde des Tages ist nur so lang, wie dir zum Tagesziel noch fehlt.</p>
        <p style="margin:0"><b>Abwechslung.</b> Bedeutung wählen, Thai wählen, nur hören, Thai-Schrift lesen (abschaltbar), „Stimmt das?“ und freies Erinnern wechseln sich je nach Stufe ab. In der ersten Runde des Tages wartet ein Paare-Spiel.</p></div>
      <div class="card"><button class="big ghost" data-act="reset">${resetArm?"Wirklich alles zurücksetzen?":"Lernfortschritt zurücksetzen"}</button><p class="mu" style="margin:8px 0 0">Deine Vokabeln bleiben erhalten, nur Stufen, Punkte und Serie werden gelöscht.</p></div>
      <p class="mu center" style="font-size:13px;margin:4px 0 0">${verText()}</p>`;
@@ -2604,8 +2613,8 @@ document.addEventListener("input",e=>{if(e.target.id==="lexQ"){lexQ=e.target.val
 document.addEventListener("change",e=>{
   const id=e.target.id;
   if(id==="hFrom"||id==="hTo"){cfg.from=$("hFrom").value;cfg.to=$("hTo").value;save();renderHome()}
-  else if(id==="sGoal"){cfg.goal=+e.target.value;const d=ensureDay();if(!d.tmp)d.dueT=Math.max(d.rv||0,dueTarget(d.newT||0));save()}
-  else if(id==="sNewG"){cfg.newGoal=+e.target.value;const d=ensureDay();if(!d.tmp){d.newT=Math.min(cfg.newGoal,poolItems().filter(isNew).length+(d.nw||0));d.dueT=Math.max(d.rv||0,dueTarget(d.newT))}save()}
+  else if(id==="sGoal"){cfg.goal=+e.target.value;retarget(ensureDay());save()}
+  else if(id==="sNewG"){cfg.newGoal=+e.target.value;const d=ensureDay();if(!d.tmp){d.newT=Math.min(cfg.newGoal,poolItems().filter(isNew).length+(d.nw||0));retarget(d)}save()}
   else if(id==="sRound"){cfg.round=+e.target.value;save()}
   else if(id==="sChLen"){cfg.chLen=+e.target.value;save()}
   else if(id==="sMix"){cfg.mix=e.target.value;save()}
