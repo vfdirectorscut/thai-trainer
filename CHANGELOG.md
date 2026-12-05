@@ -4,6 +4,7 @@ Schema: kleine Korrektur = 1.0.x, neue Funktion = 1.x.0, große Sprünge (2.0.0)
 
 | Version | Datum | Änderung |
 |---|---|---|
+| 2.3.4 | 05.12.2026 | Teilen verschickt bzw. kopiert nur noch den Link (WhatsApp zeigt dann nur die Vorschau), Sendemodus-Knopf aus 2.3.3 entfernt, Vorschau der Web-App mit kurzer Beschreibung |
 | 2.3.3 | 05.12.2026 | Teilen aus den Claude-Apps läuft über die Web-App (Sendemodus ohne Import), damit WhatsApp den Link als Vorschau statt als langen Text zeigt |
 | 2.3.2 | 05.12.2026 | Ergänzen und Korrigieren ohne Doppelte: Link enthält Wort-IDs, Import erkennt Wörter auch nach korrigierter Lautschrift oder Übersetzung wieder und merkt sich die Herkunft; Lernstand bleibt immer erhalten |
 | 2.3.1 | 05.12.2026 | Tagesziel passt sich an: neue Wörter plus fällige Wiederholungen, mindestens 5, höchstens die Einstellung (am ersten Tag also nur die neuen Wörter); letzte Runde füllt das Tagesziel jetzt genau auf |

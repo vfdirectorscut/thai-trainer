@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Thai-Trainer">
+<meta property="og:title" content="Thai-Trainer">
+<meta property="og:description" content="Thai-Vokabeln lernen. Antippen, dann sind die Vokabeln gleich in der App.">
+<meta name="description" content="Thai-Vokabeln lernen. Antippen, dann sind die Vokabeln gleich in der App.">
 <meta name="theme-color" content="#eef2ff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1230" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -711,7 +714,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.3.3"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.3.4"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -1177,19 +1180,17 @@ function renderShare(){
       ?"Zum Umziehen auf ein anderes Gerät: Der Link enthält zusätzlich Stufen, Lotus-Verlauf, Serie, Reise, Stempel, Eselsbrücken und Einstellungen. Er ist eine Momentaufnahme von jetzt. Schick ihn nur an dich selbst."
       :`Ein Link zur Thai-Trainer-Web-App, in dem deine ${items.length} Vokabeln stecken, ohne deinen Lernstand. Wer ihn öffnet, folgt einer kurzen Anleitung und hat die Vokabeln in der App.`}
       Die Daten landen auf keinem Server, sie stecken nur im Link.</p>
-    ${!IS_WEB&&shareLink?`<a class="big" href="${esc(sendLink())}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none">${ico("gift","20px")} ${shareProg?"Mit Lernstand verschicken":"Verschicken"}</a>
-      <p class="mu" style="margin:6px 0 0">Öffnet die Web-App im Browser, nur zum Teilen. Dort wählst du WhatsApp oder Nachrichten, und der Link erscheint als ordentliche Vorschau. Deine Daten im Browser bleiben unberührt.</p>
-      <button class="big ghost" data-act="sharego" style="margin-top:8px">Stattdessen Text mit Link kopieren</button>`
-     :`<button class="big" data-act="sharego"${shareLink?"":" disabled"}>${ico("gift","20px")} ${shareLink?(shareProg?"Link mit Lernstand verschicken":"Link verschicken"):"Link wird vorbereitet …"}</button>`}
+    <button class="big" data-act="sharego"${shareLink?"":" disabled"}>${ico("gift","20px")} ${shareLink?(shareProg?"Link mit Lernstand verschicken":"Link verschicken"):"Link wird vorbereitet …"}</button>
+    <p class="mu" style="margin:6px 0 0">${IS_WEB?"Verschickt nur den Link.":"Kopiert nur den Link."} Steht er allein in der Nachricht, zeigt WhatsApp ihn als ordentliche Vorschau. Möchtest du etwas dazuschreiben, schick das als eigene Nachricht.</p>
     ${shareMsg?`<p class="mu" style="margin:8px 0 0">${esc(shareMsg)}</p>`:""}
-    ${shareMsg&&/markieren/.test(shareMsg)?`<textarea class="sharebox" readonly id="shareTxt">${esc(shareText())}</textarea>`:""}
+    ${shareMsg&&/markieren/.test(shareMsg)?`<textarea class="sharebox" readonly id="shareTxt">${esc(shareLink)}</textarea>`:""}
     ${shareProg?"":`<p class="mu" style="margin:8px 0 0">Hast du neue Lektionen gescannt, schick einfach einen neuen Link. Beim Öffnen kommen nur die neuen Wörter dazu, der Lernstand bleibt.</p>`}`;
 }
+/* Nur den Link teilen: Mit Text daneben schreibt WhatsApp den ganzen langen Link aus, allein zeigt es nur die Vorschau. */
 async function shareGo(){
-  const text=shareText();
-  if(IS_WEB&&navigator.share){try{await navigator.share({text});shareMsg="";return}catch(e){if(e&&e.name==="AbortError")return}}
-  try{await navigator.clipboard.writeText(text);shareMsg="Nachricht mit Link kopiert. Füge sie in WhatsApp, iMessage oder eine Mail ein.";}
-  catch(e){shareMsg="Kopieren hat hier nicht geklappt. Text markieren und kopieren:";}
+  if(IS_WEB&&navigator.share){try{await navigator.share({url:shareLink});shareMsg="";return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(shareLink);shareMsg="Link kopiert. Füge ihn in WhatsApp allein in eine Nachricht ein und schick ihn ab.";}
+  catch(e){shareMsg="Kopieren hat hier nicht geklappt. Link markieren und kopieren:";}
   renderShare();
   const t=$("shareTxt");if(t){t.focus();t.select()}
 }
@@ -1255,16 +1256,16 @@ async function sendMode(code){
   const prog=!Array.isArray(data),n=prog?data.items.length:data.length,link=WEB_URL+"#v="+code;
   hideInstall(false);
   shareSheet(`<div class="insthead"><div class="instele">${ele("cheer")}</div><div><b id="shrT">${prog?"Lernstand verschicken":`${n} Vokabeln verschicken`}</b><p class="mu">Tippe auf Teilen und wähle WhatsApp, Nachrichten oder Mail. ${prog?"Schick ihn nur an dich selbst.":"In WhatsApp erscheint der Link als Vorschau mit dem Elefanten."}</p></div></div>
-    <button class="big" data-act="sendgo">Teilen</button><button class="big ghost" data-act="sendcopy" id="sendCopy">Text mit Link kopieren</button>
+    <button class="big" data-act="sendgo">Teilen</button><button class="big ghost" data-act="sendcopy" id="sendCopy">Link kopieren</button>
     <p class="mu" style="margin:8px 0 0">Hier wird nichts importiert, deine Daten in diesem Browser bleiben, wie sie sind.</p>`);
-  sendData={text:msgFor(link,n,prog)};
+  sendData={link};
 }
 let sendData=null;
 async function sendGo(copy){
   if(!sendData)return;
-  if(!copy&&navigator.share){try{await navigator.share({text:sendData.text});const d=$("shr");if(d)d.remove();return}catch(e){if(e&&e.name==="AbortError")return}}
+  if(!copy&&navigator.share){try{await navigator.share({url:sendData.link});const d=$("shr");if(d)d.remove();return}catch(e){if(e&&e.name==="AbortError")return}}
   const b=$("sendCopy");
-  try{await navigator.clipboard.writeText(sendData.text);if(b){b.textContent="✓ Kopiert";b.classList.add("green")}}catch(e){if(b)b.textContent="Kopieren ging nicht"}
+  try{await navigator.clipboard.writeText(sendData.link);if(b){b.textContent="✓ Kopiert";b.classList.add("green")}}catch(e){if(b)b.textContent="Kopieren ging nicht"}
 }
 async function checkShareHash(){
   if(!IS_WEB)return;
