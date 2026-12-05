@@ -711,7 +711,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.2.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.3.0"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -1030,10 +1030,15 @@ function renderData(){
     <div id="impBox">${impPend?impHtml():dataMsg?`<p class="mu" style="margin:10px 0 0">${esc(dataMsg)}</p>`:""}</div>`;
 }
 const exItem=i=>({id:String(i.id||""),thai:String(i.thai||""),lp:fixLp(i.lp),de:String(i.de||""),lesson:String(i.lesson||""),part:String(i.part||"")});
+const progItem=i=>{const o=Object.assign(exItem(i),{box:i.box||0,reps:i.reps||0,due:i.due||0,last:i.last||0,lapses:i.lapses||0});
+  if(i.S)Object.assign(o,{S:i.S,D:i.D,lr:i.lr||0});if(i.note)o.note=String(i.note);return o};
+function exportObj(prog){
+  const out={format:FILE_FMT,version:1,exported:new Date().toISOString(),progress:prog,items:items.map(i=>prog?progItem(i):exItem(i))};
+  if(prog){out.stats=stats;const c=Object.assign({},cfg);delete c.voice;out.cfg=c}
+  return out;
+}
 async function exportData(){
-  const out={format:FILE_FMT,version:1,exported:new Date().toISOString(),progress:expProg,
-    items:items.map(i=>expProg?Object.assign(exItem(i),{box:i.box||0,reps:i.reps||0,due:i.due||0,last:i.last||0,lapses:i.lapses||0}):exItem(i))};
-  if(expProg){out.stats=stats;const c=Object.assign({},cfg);delete c.voice;out.cfg=c}
+  const out=exportObj(expProg);
   const name=`thai-vokabeln-${dayStr()}${expProg?"-mit-lernstand":""}.json`;
   const r=await deliver(name,JSON.stringify(out,null,1));
   dataMsg=r==="ok"?`Datei „${name}“ erstellt.`:r==="declined"?"Export abgebrochen.":"Der Export hat hier nicht geklappt.";
@@ -1084,7 +1089,9 @@ function applyImport(){
   p.rows.forEach(({f,m,p:r})=>{
     const t=m||{id:f.id&&!ids.has(f.id)?f.id:uid(),box:0,reps:0,due:0};
     ["thai","lp","de","lesson","part"].forEach(k=>t[k]=f[k]);
-    if(prog){t.box=Math.max(0,Math.min(6,num(r.box)));t.reps=num(r.reps);t.due=num(r.due);t.lapses=num(r.lapses);if(r.last)t.last=num(r.last)}
+    if(prog){t.box=Math.max(0,Math.min(6,num(r.box)));t.reps=num(r.reps);t.due=num(r.due);t.lapses=num(r.lapses);if(r.last)t.last=num(r.last);
+      if(num(r.S)>0){t.S=num(r.S);t.D=num(r.D)||5;t.lr=num(r.lr)||t.last||0}else{delete t.S;delete t.D;delete t.lr}}
+    if(r.note&&!t.note)t.note=String(r.note).slice(0,200);
     if(!m){items.push(t);ids.add(t.id)}
   });
   if(prog&&p.stats&&typeof p.stats==="object")stats=Object.assign(freshStats(),JSON.parse(JSON.stringify(p.stats)));
@@ -1117,9 +1124,9 @@ async function zip(u8,dir){
   const cs=dir?new CompressionStream("deflate-raw"):new DecompressionStream("deflate-raw");
   const out=new Response(new Blob([u8]).stream().pipeThrough(cs));return new Uint8Array(await out.arrayBuffer());
 }
-async function encodeShare(list){
-  const rows=list.map(i=>[i.thai||"",fixLp(i.lp),i.de||"",String(i.lesson||""),String(i.part||"")]);
-  const raw=new TextEncoder().encode(JSON.stringify(rows));
+async function encodeShare(list,prog){
+  const data=prog?exportObj(true):list.map(i=>[i.thai||"",fixLp(i.lp),i.de||"",String(i.lesson||""),String(i.part||"")]);
+  const raw=new TextEncoder().encode(JSON.stringify(data));
   try{if(window.CompressionStream)return "z"+b64u(await zip(raw,true))}catch(e){}
   return "j"+b64u(raw);
 }
@@ -1128,29 +1135,37 @@ async function decodeShare(code){
     const k=code[0],body=code.slice(1);let u8=ub64(body);
     if(k==="z")u8=await zip(u8,false);else if(k!=="j")return null;
     const rows=JSON.parse(new TextDecoder().decode(u8));
+    if(rows&&rows.format===FILE_FMT&&Array.isArray(rows.items))return rows;   /* mit Lernstand */
     if(!Array.isArray(rows))return null;
     return rows.filter(r=>Array.isArray(r)).map(r=>({thai:String(r[0]||""),lp:String(r[1]||""),de:String(r[2]||""),lesson:String(r[3]||""),part:String(r[4]||"")}));
   }catch(e){return null}
 }
 const codeFrom=t=>{const m=String(t||"").match(/#v=([A-Za-z0-9_\-]+)/);return m?m[1]:null};
 /* Absender: Link vorab bauen, damit Teilen und Kopieren direkt im Tipp passieren (Safari verlangt das) */
-let shareLink="",shareFor=-1,shareMsg="";
+let shareLink="",shareProg=false,shareMsg="",shareSeq=0;
 async function prepShare(){
-  const n=items.length;if(!n){shareLink="";return}
-  if(shareFor===n&&shareLink)return;
-  shareFor=n;shareLink=WEB_URL+"#v="+await encodeShare(items);renderShare();
+  const my=++shareSeq;shareLink="";renderShare();
+  if(!items.length)return;
+  const code=await encodeShare(items,shareProg);
+  if(my!==shareSeq)return;
+  shareLink=WEB_URL+"#v="+code;renderShare();
 }
-const shareText=()=>`Lern mit mir Thai! Öffne diesen Link auf deinem Handy, dann sind meine ${items.length} Vokabeln gleich in der App:\n${shareLink}`;
+const shareText=()=>shareProg
+  ?`Mein Thai-Trainer mit Lernstand (Stand ${new Date().toLocaleDateString("de-DE")}). Nur für mich, nicht weitergeben:\n${shareLink}`
+  :`Lern mit mir Thai! Öffne diesen Link auf deinem Handy, dann sind meine ${items.length} Vokabeln gleich in der App:\n${shareLink}`;
 function renderShare(){
   const c=$("shareCard");if(!c)return;
   if(!items.length){c.hidden=true;return}c.hidden=false;
-  if(!shareLink||shareFor!==items.length){c.innerHTML=`<h2 class="h">Mit anderen teilen</h2><p class="mu">Link wird vorbereitet …</p>`;prepShare();return}
-  c.innerHTML=`<h2 class="h">Mit anderen teilen</h2>
-    <p class="mu">Ein Link zur Thai-Trainer-Web-App, in dem deine ${items.length} Vokabeln stecken, ohne deinen Lernstand. Wer ihn öffnet, folgt einer kurzen Anleitung und hat die Vokabeln in der App. Die Vokabeln landen auf keinem Server, sie stecken nur im Link.</p>
-    <button class="big" data-act="sharego">${ico("gift","20px")} Link verschicken</button>
+  c.innerHTML=`<h2 class="h">Per Link teilen</h2>
+    <div class="seg2" role="group" aria-label="Inhalt des Links"><button data-act="shrmode" data-m="0" aria-pressed="${!shareProg}" class="${shareProg?"":"on"}">Nur Vokabeln</button><button data-act="shrmode" data-m="1" aria-pressed="${shareProg}" class="${shareProg?"on":""}">Mit Lernstand</button></div>
+    <p class="mu">${shareProg
+      ?"Zum Umziehen auf ein anderes Gerät: Der Link enthält zusätzlich Stufen, Lotus-Verlauf, Serie, Reise, Stempel, Eselsbrücken und Einstellungen. Er ist eine Momentaufnahme von jetzt. Schick ihn nur an dich selbst."
+      :`Ein Link zur Thai-Trainer-Web-App, in dem deine ${items.length} Vokabeln stecken, ohne deinen Lernstand. Wer ihn öffnet, folgt einer kurzen Anleitung und hat die Vokabeln in der App.`}
+      Die Daten landen auf keinem Server, sie stecken nur im Link.</p>
+    <button class="big" data-act="sharego"${shareLink?"":" disabled"}>${ico("gift","20px")} ${shareLink?(shareProg?"Link mit Lernstand verschicken":"Link verschicken"):"Link wird vorbereitet …"}</button>
     ${shareMsg?`<p class="mu" style="margin:8px 0 0">${esc(shareMsg)}</p>`:""}
     ${shareMsg&&/markieren/.test(shareMsg)?`<textarea class="sharebox" readonly id="shareTxt">${esc(shareText())}</textarea>`:""}
-    <p class="mu" style="margin:8px 0 0">Hast du neue Lektionen gescannt, schick einfach einen neuen Link. Beim Öffnen kommen nur die neuen Wörter dazu, der Lernstand bleibt.</p>`;
+    ${shareProg?"":`<p class="mu" style="margin:8px 0 0">Hast du neue Lektionen gescannt, schick einfach einen neuen Link. Beim Öffnen kommen nur die neuen Wörter dazu, der Lernstand bleibt.</p>`}`;
 }
 async function shareGo(){
   const text=shareText();
@@ -1163,13 +1178,14 @@ async function shareGo(){
 /* Empfänger */
 let shareCode=null;
 async function takeShare(code,opts={}){
-  const list=await decodeShare(code);
-  if(!list||!list.length){toast("Link unvollständig");return false}
-  const p=planImport(list);if(!p)return false;
-  if(!p.add&&!p.upd){if(!opts.quiet)toast("Schon alles da");return true}
-  impPend=p;
+  const data=await decodeShare(code);
+  const n=data?(Array.isArray(data)?data.length:data.items.length):0;
+  if(!n){toast("Link unvollständig");return false}
+  const p=planImport(data);if(!p)return false;
+  if(!p.hasProg&&!p.add&&!p.upd){if(!opts.quiet)toast("Schon alles da");return true}
+  p.useProg=p.hasProg;impPend=p;
   if(items.length&&!opts.sure){shareConfirm(p);return true}
-  applyImport();refresh();toast(`${p.add} Vokabeln da!`);petals&&petals(16);
+  applyImport();refresh();toast(p.hasProg?"Lernstand übernommen":`${p.add} Vokabeln da!`);petals(16);
   return true;
 }
 function shareSheet(html){
@@ -1179,12 +1195,14 @@ function shareSheet(html){
   document.body.appendChild(d);
 }
 function shareConfirm(p){
-  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">Vokabeln aus dem Link</b><p class="mu">${p.add} neue Wörter${p.upd?` und ${p.upd} Korrekturen`:""}. Dein Lernstand bleibt, wie er ist.</p></div></div>
+  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">${p.hasProg?"Thai-Trainer mit Lernstand":"Vokabeln aus dem Link"}</b><p class="mu">${p.add} neue Wörter${p.upd?` und ${p.upd} Korrekturen`:""}${p.hasProg?"":". Dein Lernstand bleibt, wie er ist"}.</p></div></div>
+    ${p.hasProg?`<label class="chk"><input type="checkbox" id="shrProg"${p.useProg?" checked":""}> Lernstand aus dem Link übernehmen</label><p class="mu" style="margin:0 0 8px">Ersetzt Stufen, Lotus-Verlauf, Serie, Reise und Stempel auf diesem Gerät durch die aus dem Link.</p>`:""}
     <button class="big" data-act="shrok">Übernehmen</button><button class="big ghost" data-act="shrno">Abbrechen</button>`);
 }
+document.addEventListener("change",e=>{if(e.target.id==="shrProg"&&impPend)impPend.useProg=e.target.checked});
 /* iPhone im Browser: Home-Bildschirm-Apps haben auf iOS einen eigenen Speicher. Darum: Link kopieren, App hinzufügen, dort einfügen. */
-function shareIOS(n){
-  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">Sawàddii! Hier warten ${n} Vokabeln auf dich.</b><p class="mu">Drei kurze Schritte, dann lernst du mit der App vom Home-Bildschirm.</p></div></div>
+function shareIOS(n,prog){
+  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">${prog?`Dein Thai-Trainer mit Lernstand und ${n} Vokabeln`:`Sawàddii! Hier warten ${n} Vokabeln auf dich.`}</b><p class="mu">Drei kurze Schritte, dann lernst du mit der App vom Home-Bildschirm.</p></div></div>
     <ol class="steps">
       <li><span class="sn">1</span><span>Tippe auf <b>Link kopieren</b>. Darin stecken die Vokabeln.<button class="big" data-act="shrcopy" id="shrCopy" style="margin-top:8px">Link kopieren</button></span></li>
       <li><span class="sn">2</span><span>Tippe in der Adressleiste auf das Menü <span class="kbd">${MENU_SVG}</span>, dann auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span> und <b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</span></li>
@@ -1220,8 +1238,8 @@ async function checkShareHash(){
   shareCode=c;
   try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
   if(isIOS()&&!isStandalone()){
-    const list=await decodeShare(c);if(!list){toast("Link unvollständig");return}
-    hideInstall(false);shareIOS(list.length);return;
+    const data=await decodeShare(c);if(!data){toast("Link unvollständig");return}
+    hideInstall(false);shareIOS(Array.isArray(data)?data.length:data.items.length,!Array.isArray(data));return;
   }
   await takeShare(c);
 }
@@ -2416,7 +2434,7 @@ function renderManage(){
     h+=`<details data-l="${esc(l)}"${openL.has(l)?" open":""}><summary>${l?"Lektion "+esc(l):"Ohne Lektion"} <span class="mu">· ${g.length}</span></summary>${g.map(rowHtml).join("")}</details>`;
   });
   $("list").innerHTML=h||`<p class="mu">Noch keine Vokabeln. ${IS_WEB?"Importiere oben eine Vokabel-Datei.":"Importiere oben ein Foto aus dem Lehrbuch."}</p>`;
-  renderData();renderShare();
+  renderData();prepShare();
 }
 $("list").addEventListener("toggle",e=>{const d=e.target;if(d.tagName==="DETAILS"){if(d.open)openL.add(d.dataset.l);else openL.delete(d.dataset.l)}},true);
 $("mAdd").onclick=()=>{
@@ -2543,7 +2561,8 @@ function act(a,b){
     case"instno":hideInstall(true);break;
     case"newsok":hideNews();break;
     case"sharego":shareGo();break;
-    case"shrok":{const d=$("shr");if(d)d.remove();if(impPend){const p=impPend;applyImport();refresh();toast(`${p.add} neue Vokabeln`)}break}
+    case"shrok":{const d=$("shr");if(d)d.remove();if(impPend){const p=impPend,pr=p.useProg;applyImport();refresh();toast(pr?"Lernstand übernommen":`${p.add} neue Vokabeln`)}break}
+    case"shrmode":shareProg=b.dataset.m==="1";shareMsg="";prepShare();break;
     case"shrno":{const d=$("shr");if(d)d.remove();impPend=null;break}
     case"shrcopy":shareCopy();break;
     case"shrweb":{const d=$("shr");if(d)d.remove();if(shareCode)takeShare(shareCode);break}

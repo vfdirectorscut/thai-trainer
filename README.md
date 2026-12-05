@@ -4,7 +4,7 @@ Ein kleiner, spielerischer Vokabeltrainer für Thai: Lernrunden mit wachsenden A
 
 **Es sind keine Vokabeln enthalten.** Die App startet leer. Vokabeln kommen per Link oder als Datei hinein:
 
-- **Link:** Unter „Vokabeln verwalten → Mit anderen teilen“ entsteht ein Link zu dieser App, in dem die Vokabeln komprimiert hinter dem `#` stecken. Dieser Teil einer Adresse wird nie an einen Server geschickt, die Vokabeln liegen also nicht auf GitHub. Wer den Link öffnet, bekommt die Vokabeln direkt in die App. Auf dem iPhone haben Apps vom Home-Bildschirm einen eigenen Speicher; darum führt die App dort durch drei Schritte: Link kopieren, zum Home-Bildschirm hinzufügen, in der App „Vokabeln einfügen“ tippen.
+- **Link:** Unter „Vokabeln verwalten → Mit anderen teilen“ entsteht ein Link zu dieser App, in dem die Vokabeln komprimiert hinter dem `#` stecken. Dieser Teil einer Adresse wird nie an einen Server geschickt, die Vokabeln liegen also nicht auf GitHub. Wer den Link öffnet, bekommt die Vokabeln direkt in die App. Wahlweise enthält der Link auch den eigenen Lernstand, etwa zum Umziehen auf ein anderes Gerät. Auf dem iPhone haben Apps vom Home-Bildschirm einen eigenen Speicher; darum führt die App dort durch drei Schritte: Link kopieren, zum Home-Bildschirm hinzufügen, in der App „Vokabeln einfügen“ tippen.
 - **Datei:** Menü → Vokabeln verwalten → Datei importieren, zum Beispiel exportiert aus dem Thai-Scanner.
 
 ## Daten
