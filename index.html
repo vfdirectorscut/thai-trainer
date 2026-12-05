@@ -714,7 +714,7 @@ button.tripcard2{cursor:pointer}
 </main>
 
 <script>
-const APP_VERSION="2.3.4"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
+const APP_VERSION="2.3.5"; /* bei jedem Update erhöhen: kleine Änderung 1.0.x, neue Funktion 1.x.0, große Sprünge nur nach Absprache */
 const EDITION="web",BETA=false; /* full = Claude mit allem, scan = Claude nur Scannen/Verwalten, web = GitHub ohne Scannen */
 const IS_WEB=EDITION==="web",IS_SCAN=EDITION==="scan";
 const $=id=>document.getElementById(id);
@@ -1184,7 +1184,12 @@ function renderShare(){
     <p class="mu" style="margin:6px 0 0">${IS_WEB?"Verschickt nur den Link.":"Kopiert nur den Link."} Steht er allein in der Nachricht, zeigt WhatsApp ihn als ordentliche Vorschau. Möchtest du etwas dazuschreiben, schick das als eigene Nachricht.</p>
     ${shareMsg?`<p class="mu" style="margin:8px 0 0">${esc(shareMsg)}</p>`:""}
     ${shareMsg&&/markieren/.test(shareMsg)?`<textarea class="sharebox" readonly id="shareTxt">${esc(shareLink)}</textarea>`:""}
-    ${shareProg?"":`<p class="mu" style="margin:8px 0 0">Hast du neue Lektionen gescannt, schick einfach einen neuen Link. Beim Öffnen kommen nur die neuen Wörter dazu, der Lernstand bleibt.</p>`}`;
+    ${shareProg?"":`<p class="mu" style="margin:8px 0 0">Hast du neue Lektionen gescannt, schick einfach einen neuen Link. Beim Öffnen kommen nur die neuen Wörter dazu, der Lernstand bleibt.</p>`}
+    <h2 class="h" style="margin-top:18px">Link einfügen</h2>
+    <p class="mu">Für einen Link mit neuen Vokabeln oder mit deinem Lernstand: Link in der Nachricht gedrückt halten, Kopieren wählen, dann hier tippen. Vor dem Übernehmen zeigt die App, was sich ändert.</p>
+    <button class="big ghost" data-act="paste">Link aus der Zwischenablage einfügen</button>
+    ${pasteMsg&&curView==="manage"?`<p class="mu" style="margin:8px 0 0">${esc(pasteMsg)}</p>`:""}
+    <details style="margin-top:8px"><summary class="mu">Link selbst einfügen</summary><textarea class="sharebox" id="pasteTxt" placeholder="Link hier einfügen"></textarea><button class="small" data-act="pastetxt" style="margin-top:6px">Übernehmen</button></details>`;
 }
 /* Nur den Link teilen: Mit Text daneben schreibt WhatsApp den ganzen langen Link aus, allein zeigt es nur die Vorschau. */
 async function shareGo(){
@@ -1214,7 +1219,7 @@ function shareSheet(html){
   document.body.appendChild(d);
 }
 function shareConfirm(p){
-  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">${p.hasProg?"Thai-Trainer mit Lernstand":"Vokabeln aus dem Link"}</b><p class="mu">${p.add} neue Wörter${p.upd?` und ${p.upd} Korrekturen`:""}${p.hasProg?"":". Dein Lernstand bleibt, wie er ist"}.</p></div></div>
+  shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">${p.hasProg?"Thai-Trainer mit Lernstand":"Vokabeln aus dem Link"}</b><p class="mu">${p.add||p.upd?`${p.add} neue Wörter${p.upd?` und ${p.upd} Korrekturen`:""}`:"Alle Wörter sind schon da"}${p.hasProg?"":". Dein Lernstand bleibt, wie er ist"}.</p></div></div>
     ${p.hasProg?`<label class="chk"><input type="checkbox" id="shrProg"${p.useProg?" checked":""}> Lernstand aus dem Link übernehmen</label><p class="mu" style="margin:0 0 8px">Ersetzt Stufen, Lotus-Verlauf, Serie, Reise und Stempel auf diesem Gerät durch die aus dem Link.</p>`:""}
     <button class="big" data-act="shrok">Übernehmen</button><button class="big ghost" data-act="shrno">Abbrechen</button>`);
 }
@@ -1224,8 +1229,8 @@ function shareIOS(n,prog){
   shareSheet(`<div class="insthead"><div class="instele">${ele("wow")}</div><div><b id="shrT">${prog?`Dein Thai-Trainer mit Lernstand und ${n} Vokabeln`:`Sawàddii! Hier warten ${n} Vokabeln auf dich.`}</b><p class="mu">Drei kurze Schritte, dann lernst du mit der App vom Home-Bildschirm.</p></div></div>
     <ol class="steps">
       <li><span class="sn">1</span><span>Tippe auf <b>Link kopieren</b>. Darin stecken die Vokabeln.<button class="big" data-act="shrcopy" id="shrCopy" style="margin-top:8px">Link kopieren</button></span></li>
-      <li><span class="sn">2</span><span>Tippe in der Adressleiste auf das Menü <span class="kbd">${MENU_SVG}</span>, dann auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span> und <b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</span></li>
-      <li><span class="sn">3</span><span>Öffne den Thai-Trainer vom Home-Bildschirm und tippe dort auf <b>Vokabeln einfügen</b>.</span></li></ol>
+      <li><span class="sn">2</span><span>Hast du die App schon auf dem Home-Bildschirm, überspring diesen Schritt. Sonst tippe in der Adressleiste auf das Menü <span class="kbd">${MENU_SVG}</span>, dann auf <b>Teilen</b> <span class="kbd">${SHARE_SVG}</span> und <b>Zum Home-Bildschirm</b>, dann <b>Hinzufügen</b>.</span></li>
+      <li><span class="sn">3</span><span>Öffne den Thai-Trainer vom Home-Bildschirm und tippe dort auf <b>Vokabeln einfügen</b>. Ist die App schon eingerichtet, findest du den Knopf im Menü unter „Vokabeln verwalten“.</span></li></ol>
     <p class="mu" style="margin:0 0 6px">Klappt nur in Safari. Bist du gerade in WhatsApp oder einer anderen App, öffne den Link zuerst in Safari.</p>
     <button class="big ghost" data-act="shrweb">Erst einmal hier im Browser ausprobieren</button>`);
 }
@@ -1241,7 +1246,7 @@ async function pasteShare(){
   try{t=await navigator.clipboard.readText()}catch(e){}
   const c=codeFrom(t);
   if(!c){pasteMsg="In der Zwischenablage ist kein Vokabel-Link. Halte den Link in deiner Nachricht gedrückt, wähle Kopieren und tippe dann noch einmal hier.";refresh();return}
-  pasteMsg="";await takeShare(c,{sure:true});
+  pasteMsg="";await takeShare(c,{sure:!items.length});
 }
 function pasteCard(){
   if(!IS_WEB||items.length)return"";
@@ -2613,7 +2618,7 @@ function act(a,b){
     case"sendcopy":sendGo(true);break;
     case"shrweb":{const d=$("shr");if(d)d.remove();if(shareCode)takeShare(shareCode);break}
     case"paste":pasteShare();break;
-    case"pastetxt":{const c=codeFrom(($("pasteTxt")||{}).value);if(c){pasteMsg="";takeShare(c,{sure:true})}else{pasteMsg="Das ist kein Vokabel-Link.";refresh()}break}
+    case"pastetxt":{const c=codeFrom(($("pasteTxt")||{}).value);if(c){pasteMsg="";takeShare(c,{sure:!items.length})}else{pasteMsg="Das ist kein Vokabel-Link.";refresh()}break}
     case"instgo":doInstall();break;
     case"instshow":maybeInstall(true);break;
     case"expmode":expProg=b.dataset.m==="1";dataMsg="";renderData();break;
